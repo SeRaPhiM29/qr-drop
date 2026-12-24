@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="referrer" content="no-referrer">
+<title>QR File Drop · Receive</title>
+<style>
+:root {
+  --bg: #000;
+  --card: #1c1c1e;
+  --card2: #2c2c2e;
+  --card3: #3a3a3c;
+  --line: #38383a;
+  --text: #fff;
+  --text2: rgba(235, 235, 245, 0.6);
+  --text3: rgba(235, 235, 245, 0.3);
+  --blue: #0a84ff;
+  --green: #30d158;
+  --red: #ff453a;
+  --r: 14px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 15px; line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+[hidden] { display: none !important; }
+button, input, textarea { font-family: inherit; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 22px 20px 40px; }
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 4px 20px; }
+.top h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.3px; margin: 0; line-height: 1.15; }
+.ver { font-size: 12px; color: var(--text3); font-variant-numeric: tabular-nums; padding-top: 6px; white-space: nowrap; }
+.h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.1px; overflow-wrap: anywhere; }
+.card { background: var(--card); border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text2); margin: 20px 16px 6px; }
+.rows { background: var(--card); border-radius: var(--r); margin-bottom: 8px; overflow: hidden; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; min-height: 46px; }
+.row + .row { border-top: 0.5px solid var(--line); }
+.row .v { color: var(--text2); text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; }
+.small-t { font-size: 13.5px; }
+.muted { color: var(--text2); }
+.center { text-align: center; }
+.note { font-size: 13px; color: var(--text2); margin: 8px 16px 0; }
+.err { color: var(--red) !important; }
+.btn {
+  appearance: none; border: 0; border-radius: 12px; padding: 0 18px; height: 44px; display: inline-flex;
+  align-items: center; justify-content: center; gap: 7px; font-size: 16px; font-weight: 600; color: var(--blue);
+  background: var(--card2); cursor: pointer; user-select: none; -webkit-user-select: none; white-space: nowrap;
+  transition: background 0.15s, opacity 0.15s;
+}
+.btn:hover:not(:disabled) { background: var(--card3); }
+.btn.primary { background: var(--blue); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #339cff; }
+.btn.link { background: transparent; height: auto; padding: 10px; font-weight: 400; font-size: 15px; }
+.btn.link:hover:not(:disabled) { background: transparent; opacity: 0.75; }
+.btn.danger { color: var(--red); }
+.btn.block { width: 100%; }
+.btn:disabled { opacity: 0.3; cursor: default; }
+.btn:active:not(:disabled) { opacity: 0.7; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.btns.full .btn { flex: 1 1 0; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  background: rgba(58, 58, 60, 0.97); color: var(--text); padding: 11px 16px; border-radius: 12px; font-size: 14px;
+  max-width: min(480px, calc(100vw - 32px)); z-index: 50; pointer-events: none; text-align: center;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.toast.bad { color: #ffd0cc; }
+.recv .wrap { max-width: 560px; padding-top: 16px; }
+.recv .top { margin-bottom: 16px; }
+.recv .top h1 { font-size: 30px; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; }
+.chip {
+  height: 32px; border-radius: 8px; background: var(--card2); color: var(--text3); display: flex; align-items: center;
+  justify-content: center; font-size: 13px; font-variant-numeric: tabular-nums; transition: background 0.25s, color 0.25s;
+}
+.chip.have { background: rgba(48, 209, 88, 0.3); color: #5ee67f; }
+.chip.flash { background: var(--green); color: #000; transition: none; }
+.bar { height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; margin: 14px 0 10px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width 0.25s; }
+.status { font-size: 15px; font-variant-numeric: tabular-nums; }
+.howto { margin: 4px 0 16px; padding: 0; list-style: none; counter-reset: s; }
+.howto li { counter-increment: s; display: flex; gap: 10px; padding: 7px 0; color: var(--text2); font-size: 15px; }
+.howto li::before {
+  content: counter(s); flex: none; width: 22px; height: 22px; border-radius: 11px; background: var(--card3); color: var(--text);
+  font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; margin-top: 0;
+}
+.okline { display: flex; align-items: center; gap: 8px; color: var(--green); font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.preview {
+  max-height: 44vh; overflow: auto; background: var(--card); border-radius: var(--r); padding: 12px 14px; white-space: pre-wrap;
+  word-break: break-word; margin: 0; font-size: 12px; line-height: 1.45; color: rgba(235, 235, 245, 0.85);
+}
+.sha { overflow-wrap: anywhere; font-size: 11.5px; color: var(--text3); margin: 8px 16px 0; }
+.endlink { display: flex; justify-content: center; margin-top: 14px; }
+.scanner { position: fixed; inset: 0; background: #000; z-index: 20; display: flex; flex-direction: column; }
+.scanner .view { position: relative; flex: 1; overflow: hidden; }
+.scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scanner .frame {
+  position: absolute; left: 50%; top: 50%; width: min(80vw, 60vh); aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 24px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45); border: 2.5px solid rgba(255, 255, 255, 0.9);
+  transition: border-color 0.15s;
+}
+.scanner .frame.hit { border-color: var(--green); }
+.scanner .frame.bad { border-color: var(--red); }
+.scanner .hud {
+  position: absolute; left: 0; right: 0; top: 0; padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.scanner .hud .counter { font-size: 22px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+.scanner .hud .btn { background: rgba(44, 44, 46, 0.85); height: 36px; font-size: 15px; padding: 0 14px; border-radius: 18px; color: var(--text); }
+.scanner .foot { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); background: #000; }
+.scanner .foot .chips { grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 4px; max-height: 17vh; overflow: auto; }
+.scanner .foot .chip { height: 24px; font-size: 11px; border-radius: 6px; }
+.scanner .msg { text-align: center; color: var(--text); font-size: 15px; min-height: 21px; margin-bottom: 12px; }
+.scanner .msg.err { color: #ff8a80 !important; }
+</style>
+</head>
+<body class="recv">
+<div class="wrap">
+  <header class="top">
+    <h1>Receive</h1>
+    <span class="ver" id="ver"></span>
+  </header>
+  <section id="vEmpty" hidden>
+    <div class="card">
+      <div class="h2">No file yet</div>
+      <ol class="howto">
+        <li>On the laptop, open QR File Drop and choose a file.</li>
+        <li>Scan code 1 with the Camera app and open the link.</li>
+        <li>Tap Scan here and point at the other codes.</li>
+      </ol>
+      <button class="btn primary block" id="scanEmpty">Scan a code</button>
+    </div>
+    <div id="others" hidden>
+      <div class="label">Not finished</div>
+      <div class="rows" id="otherList"></div>
+    </div>
+  </section>
+  <section id="vFile" hidden>
+    <div class="card">
+      <div class="h2" id="fName">Waiting for code 1</div>
+      <div class="muted small-t" id="fMeta"></div>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="status" id="fStatus"></div>
+      <div style="height:12px"></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <button class="btn primary block" id="scan">Scan</button>
+    <p class="note center" id="fNote"></p>
+    <div class="endlink"><button class="btn link danger" id="discard">Discard this file</button></div>
+  </section>
+  <section id="vDone" hidden>
+    <div class="card">
+      <div class="okline"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg><span id="okLine">Verified</span></div>
+      <div class="h2" id="dName"></div>
+      <div class="muted small-t" id="dMeta"></div>
+    </div>
+    <button class="btn primary block" id="download">Download</button>
+    <div style="height:10px"></div>
+    <div class="btns full">
+      <button class="btn" id="share">Save to Files…</button>
+      <button class="btn" id="copy">Copy text</button>
+    </div>
+    <div class="label">Preview</div>
+    <pre class="preview mono" id="preview"></pre>
+    <p class="note" id="pvNote"></p>
+    <div class="sha mono" id="dSha"></div>
+    <div class="endlink"><button class="btn link danger" id="done">Remove from this phone</button></div>
+  </section>
+</div>
+<div class="scanner" id="scanner" hidden>
+  <div class="view">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="frame" id="frame"></div>
+    <div class="hud"><span class="counter" id="sCount"></span><button class="btn" id="close">Close</button></div>
+  </div>
+  <div class="foot">
+    <div class="msg" id="sMsg">Point at the codes on the laptop screen.</div>
+    <div class="chips" id="sChips"></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+<script>
+(function (root) {
+  'use strict'
+  const VERSION = '1.1.0'
+  const MAGIC = 'QD1'
+  const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  const B32_INDEX = new Int16Array(128).fill(-1)
+  for (let i = 0; i < 32; i++) B32_INDEX[B32.charCodeAt(i)] = i
+  const dec = new TextDecoder()
+  function b32enc(bytes) {
+    let out = ''
+    let buf = 0
+    let bits = 0
+    for (let i = 0; i < bytes.length; i++) {
+      buf = (buf << 8) | bytes[i]
+      bits += 8
+      while (bits >= 5) {
+        bits -= 5
+        out += B32[(buf >>> bits) & 31]
+      }
+      buf &= 0xff
+    }
+    if (bits > 0) out += B32[(buf << (5 - bits)) & 31]
+    return out
+  }
+  function b32dec(str) {
+    const out = new Uint8Array(Math.floor((str.length * 5) / 8))
+    let buf = 0
+    let bits = 0
+    let j = 0
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i)
+      const v = c < 128 ? B32_INDEX[c] : -1
+      if (v < 0) throw new Error('bad character in code data')
+      buf = ((buf << 5) | v) & 0xffff
+      bits += 5
+      if (bits >= 8) {
+        bits -= 8
+        out[j++] = (buf >>> bits) & 0xff
+      }
+    }
+    return out
+  }
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256)
+    for (let n = 0; n < 256; n++) {
+      let c = n
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+      t[n] = c >>> 0
+    }
+    return t
+  })()
+  function crc32(bytes) {
+    let c = 0xffffffff
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8)
+    return ((c ^ 0xffffffff) >>> 0).toString(16).toUpperCase().padStart(8, '0')
+  }
+  async function sha256(bytes) {
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  }
+  function hex(bytes) {
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  }
+  async function pipe(bytes, stream) {
+    const out = await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()
+    return new Uint8Array(out)
+  }
+  const inflate = (bytes) => pipe(bytes, new DecompressionStream('deflate-raw'))
+  function cleanName(name) {
+    const n = String(name || '').split(/[\\/]/).pop().replace(/[\u0000-\u001f<>:"|?*]/g, '_').trim()
+    return n.slice(0, 120) || 'file.txt'
+  }
+  function parseCode(text) {
+    const s = String(text || '').trim()
+    let frag = s
+    const h = s.indexOf('#' + MAGIC + ':')
+    if (h >= 0) frag = s.slice(h + 1)
+    if (!frag.startsWith(MAGIC + ':')) {
+      if (/^QD\d+:/.test(frag)) throw new Error('This code is from a newer QR File Drop. Update the page.')
+      throw new Error('Not a QR File Drop code')
+    }
+    const f = frag.split(':')
+    if (f.length !== 6 && f.length !== 7) throw new Error('Damaged code (fields)')
+    const [, id, is, ns, crc, data, hb] = f
+    const index = Number(is)
+    const n = Number(ns)
+    if (!/^[A-Z2-7]{8}$/.test(id) || !Number.isInteger(index) || !Number.isInteger(n) || index < 1 || n < 1 || index > n) {
+      throw new Error('Damaged code (numbering)')
+    }
+    const bytes = b32dec(data)
+    if (crc32(bytes) !== crc) throw new Error('Code ' + index + ' read badly (checksum). Scan it again.')
+    let header = null
+    if (index === 1) {
+      if (!hb) throw new Error('Damaged code 1 (no header)')
+      try {
+        header = JSON.parse(dec.decode(b32dec(hb)))
+      } catch (e) {
+        throw new Error('Damaged code 1 (header)')
+      }
+      if (typeof header.n !== 'string' || !Number.isInteger(header.s) || !Number.isInteger(header.c) || typeof header.h !== 'string') {
+        throw new Error('Damaged code 1 (header fields)')
+      }
+      header.n = cleanName(header.n)
+    }
+    return { id, index, n, data, header }
+  }
+  function missing(n, parts) {
+    const out = []
+    for (let i = 1; i <= n; i++) if (!parts[i]) out.push(i)
+    return out
+  }
+  async function assemble(header, n, parts) {
+    const miss = missing(n, parts)
+    if (miss.length) throw new Error('Missing code' + (miss.length > 1 ? 's ' : ' ') + listNums(miss))
+    const chunks = []
+    let len = 0
+    for (let i = 1; i <= n; i++) {
+      const b = b32dec(parts[i])
+      chunks.push(b)
+      len += b.length
+    }
+    if (len !== header.c) throw new Error('Size mismatch: got ' + len + ' bytes of packed data, expected ' + header.c + '. Discard and scan again.')
+    const packed = new Uint8Array(len)
+    let o = 0
+    for (const c of chunks) {
+      packed.set(c, o)
+      o += c.length
+    }
+    let bytes
+    try {
+      bytes = header.z === 'n' ? packed : await inflate(packed)
+    } catch (e) {
+      throw new Error('Could not unpack the data. Discard and scan again.')
+    }
+    if (bytes.length !== header.s) throw new Error('Unpacked size is ' + bytes.length + ' bytes, expected ' + header.s + '.')
+    const got = b32enc(await sha256(bytes))
+    if (got !== header.h) throw new Error('Fingerprint (SHA-256) does not match. Discard and scan again.')
+    return bytes
+  }
+  function listNums(a) {
+    const r = []
+    for (let i = 0; i < a.length; i++) {
+      let j = i
+      while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++
+      r.push(j > i ? a[i] + '-' + a[j] : String(a[i]))
+      i = j
+    }
+    return r.join(', ')
+  }
+  function fmtSize(n) {
+    if (n < 1024) return n + ' B'
+    return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB'
+  }
+  const api = { VERSION, MAGIC, b32enc, b32dec, crc32, sha256, hex, pipe, inflate, cleanName, parseCode, missing, assemble, listNums, fmtSize }
+  root.QFD = api
+  if (typeof module === 'object' && module.exports) module.exports = api
+})(typeof self !== 'undefined' ? self : globalThis)
+</script>
+<script>
+(function () {
+  'use strict'
+  const Q = window.QFD
+  const $ = (id) => document.getElementById(id)
+  const KEY = 'qfd.r.'
+  const WEEK = 7 * 24 * 3600 * 1000
+  const PREVIEW = 20000
+  const db = {
+    get(id) { try { return JSON.parse(localStorage.getItem(KEY + id)) } catch (e) { return null } },
+    put(s) {
+      s.t = Date.now()
+      try { localStorage.setItem(KEY + s.id, JSON.stringify(s)) } catch (e) { toast('Phone storage is full; progress is not saved.', true) }
+    },
+    del(id) { try { localStorage.removeItem(KEY + id) } catch (e) {} },
+    all() {
+      const out = []
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i)
+          if (k && k.startsWith(KEY)) { const s = db.get(k.slice(KEY.length)); if (s) out.push(s) }
+        }
+      } catch (e) {}
+      return out.sort((a, b) => b.t - a.t)
+    },
+    cur(id) {
+      try {
+        if (id === undefined) return localStorage.getItem('qfd.cur')
+        if (id) localStorage.setItem('qfd.cur', id)
+        else localStorage.removeItem('qfd.cur')
+      } catch (e) {}
+    }
+  }
+  const state = { s: null, bytes: null, scanning: false, stream: null, seen: new Set(), mode: 0, lastMsg: 0 }
+  $('ver').textContent = 'v' + Q.VERSION
+  let toastT = 0
+  function toast(msg, bad) {
+    const t = $('toast')
+    t.textContent = msg
+    t.className = 'toast' + (bad ? ' bad' : '')
+    t.hidden = false
+    clearTimeout(toastT)
+    toastT = setTimeout(() => { t.hidden = true }, bad ? 4500 : 2000)
+  }
+  const count = (s) => Object.keys(s.parts).length
+  const complete = (s) => s && count(s) === s.n && !!s.header
+  function ingest(text, fromUrl) {
+    let p
+    try {
+      p = Q.parseCode(text)
+    } catch (e) {
+      return { bad: e.message }
+    }
+    const cur = state.s
+    if (!fromUrl && cur && cur.id !== p.id && !complete(cur) && count(cur) > 0) {
+      return { bad: 'That code is from a different file. Finish or discard this one first.' }
+    }
+    let s = cur && cur.id === p.id ? cur : db.get(p.id)
+    if (!s) s = { id: p.id, n: p.n, header: null, parts: {} }
+    if (s.n !== p.n) return { bad: 'Code numbering does not match this file (' + p.n + ' vs ' + s.n + ').' }
+    if (state.s !== s) {
+      state.s = s
+      state.bytes = null
+      db.cur(s.id)
+    }
+    if (p.header && !s.header) s.header = p.header
+    if (s.parts[p.index]) return { dup: p.index }
+    s.parts[p.index] = p.data
+    db.put(s)
+    return { added: p.index }
+  }
+  function setView(v) {
+    for (const id of ['vEmpty', 'vFile', 'vDone']) $(id).hidden = id !== v
+  }
+  function chips(el, s, flash) {
+    if (el.childElementCount !== s.n) {
+      el.textContent = ''
+      for (let i = 1; i <= s.n; i++) {
+        const c = document.createElement('div')
+        c.className = 'chip'
+        c.textContent = i
+        el.append(c)
+      }
+    }
+    for (let i = 1; i <= s.n; i++) {
+      const c = el.children[i - 1]
+      c.classList.toggle('have', !!s.parts[i])
+      if (flash === i) {
+        c.classList.add('flash')
+        setTimeout(() => c.classList.remove('flash'), 350)
+      }
+    }
+  }
+  function meta(h, n) {
+    return Q.fmtSize(h.s) + ' · ' + h.t + ' · ' + n + (n === 1 ? ' code' : ' codes')
+  }
+  
+  function render(flash) {
+    const s = state.s
+    if (!s) {
+      setView('vEmpty')
+      const others = db.all()
+      $('others').hidden = !others.length
+      const list = $('otherList')
+      list.textContent = ''
+      for (const o of others) {
+        const r = document.createElement('div')
+        r.className = 'row'
+        r.style.cursor = 'pointer'
+        const k = document.createElement('span')
+        k.className = 'k'
+        k.textContent = o.header ? o.header.n : 'Unnamed file (code 1 not scanned)'
+        const v = document.createElement('span')
+        v.className = 'v'
+        v.textContent = count(o) + ' of ' + o.n + '  ›'
+        r.append(k, v)
+        r.addEventListener('click', () => { state.s = o; db.cur(o.id); render(); if (complete(o)) finish() })
+        list.append(r)
+      }
+      return
+    }
+    if (state.bytes) return
+    setView('vFile')
+    const have = count(s)
+    $('fName').textContent = s.header ? s.header.n : 'Waiting for code 1'
+    $('fMeta').textContent = s.header ? meta(s.header, s.n) : s.n + ' codes · scan code 1 for the name'
+    $('bar').style.width = (100 * have) / s.n + '%'
+    const miss = Q.missing(s.n, s.parts)
+    $('fStatus').textContent = have + ' of ' + s.n + ' received' + (miss.length && miss.length <= 12 ? ' · missing ' + Q.listNums(miss) : '')
+    $('fNote').textContent = have < s.n ? 'Press Play on the laptop, then hold the phone steady at the screen. Any order works.' : ''
+    chips($('chips'), s, flash)
+    $('sCount').textContent = have + ' / ' + s.n
+    chips($('sChips'), s, flash)
+  }
+  function safeType(t) {
+    return /html|xml|svg|javascript|ecmascript/i.test(t) ? 'text/plain' : t || 'text/plain'
+  }
+  async function finish() {
+    const s = state.s
+    if (!complete(s)) return render()
+    let bytes
+    try {
+      bytes = await Q.assemble(s.header, s.n, s.parts)
+    } catch (e) {
+      setView('vFile')
+      $('fStatus').innerHTML = ''
+      $('fStatus').append(Object.assign(document.createElement('span'), { className: 'err', textContent: e.message }))
+      return
+    }
+    state.bytes = bytes
+    setView('vDone')
+    const h = s.header
+    $('okLine').textContent = 'Verified · SHA-256 matches'
+    $('dName').textContent = h.n
+    $('dMeta').textContent = meta(h, s.n)
+    const text = new TextDecoder().decode(bytes.subarray(0, PREVIEW * 4))
+    $('preview').textContent = text.length > PREVIEW ? text.slice(0, PREVIEW) : text
+    $('pvNote').textContent = text.length > PREVIEW || bytes.length > PREVIEW * 4 ? 'Preview shows the first ' + PREVIEW.toLocaleString() + ' characters.' : ''
+    $('dSha').textContent = 'SHA-256 ' + Q.hex(Q.b32dec(h.h)).slice(0, 64)
+    const file = new File([bytes], h.n, { type: safeType(h.t) })
+    $('share').hidden = !(navigator.canShare && navigator.canShare({ files: [file] }))
+    $('copy').hidden = !(navigator.clipboard && navigator.clipboard.writeText)
+  }
+  $('download').addEventListener('click', () => {
+    const h = state.s.header
+    const url = URL.createObjectURL(new Blob([state.bytes], { type: 'application/octet-stream' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = h.n
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  })
+  $('share').addEventListener('click', async () => {
+    const h = state.s.header
+    try {
+      await navigator.share({ files: [new File([state.bytes], h.n, { type: safeType(h.t) })] })
+    } catch (e) {
+      if (e.name !== 'AbortError') toast('Share failed: ' + e.message, true)
+    }
+  })
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(new TextDecoder().decode(state.bytes))
+      toast('Copied')
+    } catch (e) {
+      toast('Copy failed: ' + e.message, true)
+    }
+  })
+  function clearCurrent() {
+    if (state.s) db.del(state.s.id)
+    state.s = null
+    state.bytes = null
+    db.cur('')
+    render()
+  }
+  $('done').addEventListener('click', clearCurrent)
+  $('discard').addEventListener('click', () => {
+    if (confirm('Discard the codes received for this file?')) clearCurrent()
+  })
+  let hitT = 0
+  function feedback(cls, msg) {
+    const f = $('frame')
+    f.classList.remove('hit', 'bad')
+    if (cls) f.classList.add(cls)
+    clearTimeout(hitT)
+    hitT = setTimeout(() => f.classList.remove('hit', 'bad'), 300)
+    $('sMsg').textContent = msg
+    $('sMsg').className = 'msg' + (cls === 'bad' ? ' err' : '')
+    state.lastMsg = Date.now()
+  }
+  function onScan(text) {
+    if (state.seen.has(text)) {
+      state.lastMsg = Date.now()
+      return
+    }
+    const r = ingest(text, false)
+    if (r.bad) {
+      feedback('bad', r.bad)
+      return
+    }
+    state.seen.add(text)
+    const s = state.s
+    const left = s.n - count(s)
+    if (r.dup) feedback('', 'Already have ' + r.dup + ' · ' + left + ' left')
+    else feedback('hit', 'Got ' + r.added + (left ? ' · ' + left + ' left' : ''))
+    render(r.added)
+    if (complete(s)) {
+      closeScanner()
+      finish()
+    } else if (!left && !s.header) {
+      feedback('', 'All data codes in. Scan code 1 too (it holds the name).')
+    }
+  }
+  const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'
+  const JSQR_SRI = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx'
+  const WORKER = '\nonmessage = (e) => { let r = null; try { r = jsQR(e.data.d, e.data.w, e.data.h, { inversionAttempts: "dontInvert" }) } catch (x) {} postMessage(r ? r.data : null) }'
+  let reader = null
+  function loadReader() {
+    if (!reader) {
+      reader = fetch(JSQR, { integrity: JSQR_SRI, mode: 'cors' })
+        .then((r) => r.text())
+        .then((code) => {
+          const w = new Worker(URL.createObjectURL(new Blob([code, WORKER], { type: 'text/javascript' })))
+          w.onmessage = (e) => {
+            state.busy = false
+            if (e.data && state.scanning) onScan(e.data)
+          }
+          return w
+        })
+        .catch((e) => {
+          reader = null
+          throw e
+        })
+    }
+    return reader
+  }
+  const cv = document.createElement('canvas')
+  const g = cv.getContext('2d', { willReadFrequently: true })
+  function decodeFrame(w) {
+    const v = $('video')
+    const vw = v.videoWidth
+    const vh = v.videoHeight
+    if (!vw || !vh || state.busy) return
+    const side = Math.min(vw, vh) * (state.mode++ % 2 ? 0.62 : 0.95)
+    const out = Math.min(960, Math.round(side))
+    cv.width = cv.height = out
+    g.drawImage(v, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, out, out)
+    const d = g.getImageData(0, 0, out, out).data
+    state.busy = true
+    w.postMessage({ d, w: out, h: out }, [d.buffer])
+  }
+  function tick(w) {
+    if (!state.scanning) return
+    if ($('video').readyState >= 2) decodeFrame(w)
+    if (Date.now() - state.lastMsg > 5000) feedback('', 'Move closer until one code fills the frame.')
+    requestAnimationFrame(() => tick(w))
+  }
+  async function openScanner() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast('Camera is not available here. Open this page over https in Safari.', true)
+      return
+    }
+    $('scanner').hidden = false
+    feedback('', state.s && count(state.s) ? 'Point at the codes on the laptop screen.' : 'Point at any code on the laptop screen.')
+    if (state.s) render()
+    else { $('sCount').textContent = ''; $('sChips').textContent = '' }
+    try {
+      state.stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+      })
+    } catch (e) {
+      $('scanner').hidden = true
+      toast(e.name === 'NotAllowedError' ? 'Camera access was denied. Allow it in Safari (aA > Website Settings).' : 'Camera error: ' + e.message, true)
+      return
+    }
+    const v = $('video')
+    v.srcObject = state.stream
+    try { await v.play() } catch (e) {}
+    let w
+    try {
+      w = await loadReader()
+    } catch (e) {
+      closeScanner()
+      toast('Could not load the QR reader. Check the internet connection and try again.', true)
+      return
+    }
+    state.seen.clear()
+    state.busy = false
+    state.scanning = true
+    requestAnimationFrame(() => tick(w))
+  }
+  function closeScanner() {
+    state.scanning = false
+    if (state.stream) for (const t of state.stream.getTracks()) t.stop()
+    state.stream = null
+    $('video').srcObject = null
+    $('scanner').hidden = true
+    render()
+  }
+  $('scan').addEventListener('click', openScanner)
+  $('scanEmpty').addEventListener('click', openScanner)
+  $('close').addEventListener('click', closeScanner)
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state.scanning) closeScanner() })
+  function fromHash() {
+    const h = location.hash
+    if (!h || h.length < 6) return false
+    let raw = h.slice(1)
+    try { raw = decodeURIComponent(raw) } catch (e) {}
+    const r = ingest(raw, true)
+    history.replaceState(null, '', location.pathname + location.search)
+    if (r.bad) toast(r.bad, true)
+    return true
+  }
+  function boot() {
+    for (const s of db.all()) if (Date.now() - s.t > WEEK) db.del(s.id)
+    if (!fromHash()) {
+      const id = db.cur()
+      if (id) state.s = db.get(id)
+    }
+    render()
+    if (complete(state.s)) finish()
+  }
+  window.addEventListener('hashchange', () => {
+    if (fromHash()) {
+      state.bytes = null
+      render()
+      if (complete(state.s)) finish()
+    }
+  })
+  boot()
+  loadReader().catch(() => {})
+  window.__qfdRecv = { ingest: (t) => { const r = ingest(t, false); render(r.added); if (complete(state.s)) finish(); return r }, state }
+})()
+</script>
+</body>
+</html>
