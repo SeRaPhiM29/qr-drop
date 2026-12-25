@@ -304,7 +304,7 @@ button, input, textarea { font-family: inherit; }
 <script>
 (function (root) {
   'use strict'
-  const VERSION = '1.2.3'
+  const VERSION = '1.2.4'
   const MAGIC = 'QD1'
   const MAGIC2 = 'QD2'
   const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -1501,21 +1501,39 @@ button, input, textarea { font-family: inherit; }
     return false
   }
   let checkedAt = 0
-  async function checkUpdate() {
-    if (!/^https?:$/.test(location.protocol) || Date.now() - checkedAt < 60000) return
+  let gotAt = 0
+  let seenTag = null
+  const tagOf = (r) => r.headers.get('etag') || r.headers.get('last-modified') || null
+  async function checkUpdate(force) {
+    if (!/^https?:$/.test(location.protocol) || state.latest || state.checking) return
+    if (!force && Date.now() - checkedAt < 20000) return
     checkedAt = Date.now()
+    state.checking = true
+    const url = location.pathname + '?check=' + Date.now()
     try {
-      const t = await (await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })).text()
+      if (gotAt) {
+        const tag = tagOf(await fetch(url, { method: 'HEAD', cache: 'no-store' }))
+        if (tag ? tag === seenTag : Date.now() - gotAt < 300000) return
+      }
+      const r = await fetch(url, { cache: 'no-store' })
+      const t = await r.text()
+      seenTag = tagOf(r)
+      gotAt = Date.now()
       const m = /const VERSION = '([^']+)'/.exec(t)
       if (m && newer(m[1], Q.VERSION)) {
         state.latest = m[1]
         $('updVer').textContent = 'v' + m[1]
         $('update').hidden = false
       }
-    } catch (e) {}
+    } catch (e) {
+    } finally {
+      state.checking = false
+    }
   }
   $('updGo').addEventListener('click', () => location.replace(location.pathname + '?v=' + encodeURIComponent(state.latest)))
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate() })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(true) })
+  window.addEventListener('pageshow', (e) => { if (e.persisted) checkUpdate(true) })
+  setInterval(() => { if (!document.hidden && !state.scanning) checkUpdate() }, 30000)
   async function boot() {
     for (const k of ls.keys()) { const s = ls.get(k); if (!s || Date.now() - s.t > WEEK) ls.del(k) }
     let b = ls.get(BKEY)
@@ -1556,6 +1574,7 @@ button, input, textarea { font-family: inherit; }
       render(r.added)
       return r
     },
+    checkUpdate,
     state
   }
 })()
