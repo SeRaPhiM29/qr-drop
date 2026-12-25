@@ -144,7 +144,14 @@ button, input, textarea { font-family: inherit; }
   font-size: 12.5px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left;
 }
 .fdir { margin-top: 2px; }
-.note.tip { margin: 12px 2px 0; text-align: center; color: var(--text3); font-size: 12.5px; }
+.tipcard { position: relative; background: var(--card2); border-radius: 12px; padding: 10px 40px 11px 13px; margin-top: 12px; text-align: left; }
+.tipcard b { display: block; font-size: 14px; font-weight: 600; color: var(--text); }
+.tipcard span { display: block; font-size: 13px; line-height: 1.35; color: var(--text2); margin-top: 2px; }
+.tipcard .tipx {
+  position: absolute; top: 3px; right: 3px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: transparent;
+  color: var(--text3); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.tipcard .tipx:active { background: var(--card3); }
 #zList .k { min-width: 0; overflow-wrap: break-word; }
 #zList .zdir { color: var(--text2); }
 #zList .fnote { display: block; font-size: 12.5px; color: var(--text3); }
@@ -158,7 +165,32 @@ button, input, textarea { font-family: inherit; }
 }
 .update b { color: var(--text); font-weight: 600; }
 .update .btn { height: 34px; font-size: 15px; padding: 0 14px; border-radius: 17px; background: var(--blue); color: #fff; }
+.frow .nm b .qn {
+  display: inline-block; vertical-align: 1px; margin-right: 7px; padding: 1px 6px; border-radius: 6px; background: var(--card3);
+  color: var(--text2); font-size: 11.5px; font-style: normal; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums;
+}
+.keep { font-size: 12.5px; color: var(--text3); margin-top: 2px; }
+.bsaved { font-size: 13px; color: var(--text2); margin-top: 3px; }
+.okline.zsaved { font-size: 14px; font-weight: 500; gap: 6px; margin: 10px 0 0; }
+.toast.ok { color: #a6f0b8; }
+.scanner .smiss {
+  text-align: center; color: var(--text3); font-size: 12.5px; line-height: 1.35; margin: -4px 0 8px; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere;
+}
 .scanner .sstat { text-align: center; color: var(--text3); font-size: 11px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.imgcard {
+  display: flex; align-items: center; justify-content: center; min-height: 120px; padding: 12px; background: var(--card);
+  border-radius: var(--r); overflow: hidden;
+}
+.imgcard img { display: block; max-width: 100%; max-height: 44vh; height: auto; border-radius: 6px; }
+.imgcard img.px { image-rendering: pixelated; border-radius: 0; }
+.noprev { background: var(--card); border-radius: var(--r); padding: 14px 16px; margin-top: 20px; color: var(--text2); font-size: 15px; line-height: 1.4; }
+.frow .st.pic { position: relative; height: 36px; padding: 0; background: none; }
+.frow .st.pic .thumb { display: block; width: 36px; height: 36px; border-radius: 8px; object-fit: cover; background: var(--card2); }
+.frow .st.pic .tick {
+  position: absolute; right: -2px; bottom: -3px; width: 16px; height: 16px; border-radius: 8px; background: var(--green); color: #000;
+  font-size: 10px; font-style: normal; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--card);
+}
 </style>
 </head>
 <body class="recv">
@@ -177,15 +209,17 @@ button, input, textarea { font-family: inherit; }
         <li>Tap Scan here and point at the other codes.</li>
       </ol>
       <button class="btn primary block" id="scanEmpty">Scan a code</button>
-      <p class="note tip" id="camTip">Tip: in Safari tap aA › Website Settings › Camera › Allow, so it stops asking.</p>
+      <div class="tipcard" id="camTip" hidden><button class="tipx" id="tipX" aria-label="Hide tip"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button><b>Camera keeps asking?</b><span>Allow it once in iPhone Settings › Apps › Safari › Camera.</span></div>
     </div>
   </section>
   <section id="vBatch" hidden>
     <div class="card">
       <div class="cap">Batch folder</div>
       <div class="h2 mono" id="bName"></div>
+      <div class="keep" id="keepNote">Kept on this phone for 7 days.</div>
       <input type="text" id="bLabel" placeholder="Add a label (optional)" maxlength="40" spellcheck="false" autocomplete="off">
       <div class="muted small-t" id="bMeta"></div>
+      <div class="bsaved" id="bSaved" hidden></div>
       <div class="flist" id="fList"></div>
     </div>
     <button class="btn primary block" id="scan">Scan</button>
@@ -213,8 +247,10 @@ button, input, textarea { font-family: inherit; }
         <button class="btn primary" id="download">Download</button>
         <button class="btn" id="copy">Copy text</button>
       </div>
-      <div class="label">Preview</div>
+      <div class="label" id="pvLabel">Preview</div>
+      <div class="imgcard" id="imgCard" hidden><img id="imgPrev" alt=""></div>
       <pre class="preview mono" id="preview"></pre>
+      <div class="noprev" id="noPrev" hidden></div>
       <p class="note" id="pvNote"></p>
       <div class="sha mono" id="dSha"></div>
     </div>
@@ -226,6 +262,7 @@ button, input, textarea { font-family: inherit; }
       <div class="okline"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>Batch ready</div>
       <div class="h2 mono" id="zName"></div>
       <div class="muted small-t" id="zMeta"></div>
+      <div class="okline zsaved" id="zSaved" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg><span id="zSavedT"></span></div>
     </div>
     <button class="btn primary block" id="zip">Download as folder (ZIP)</button>
     <p class="note center">In Files, tap the ZIP once to get the folder.</p>
@@ -248,6 +285,7 @@ button, input, textarea { font-family: inherit; }
   <div class="foot">
     <div class="msg" id="sMsg">Point at the codes on the laptop screen.</div>
     <div class="sfile" id="sFile"></div>
+    <div class="smiss" id="sMiss" hidden></div>
     <div class="chips" id="sChips"></div>
     <div class="sstat" id="sStat" hidden></div>
   </div>
@@ -256,7 +294,7 @@ button, input, textarea { font-family: inherit; }
 <script>
 (function (root) {
   'use strict'
-  const VERSION = '1.2.1'
+  const VERSION = '1.2.2'
   const MAGIC = 'QD1'
   const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
   const B32_INDEX = new Int16Array(128).fill(-1)
@@ -447,7 +485,7 @@ button, input, textarea { font-family: inherit; }
   const state = {
     batch: null, files: new Map(), bytes: new Map(), errs: new Map(), view: 'empty', open: null, focus: null,
     scanning: false, stream: null, seen: new Set(), turn: 0, cycle: 0, best: null, lastMsg: 0, latest: null,
-    stats: { tries: 0, hits: 0, t0: 0 }, wake: null
+    stats: { tries: 0, hits: 0, t0: 0 }, wake: null, perm: null, denied: false, pv: null, thumbs: new Map(), thumbBad: new Set()
   }
   const debug = (() => {
     const m = /[?&]debug(=([^&]*))?/.exec(location.search)
@@ -463,10 +501,10 @@ button, input, textarea { font-family: inherit; }
   function toast(msg, bad) {
     const t = $('toast')
     t.textContent = msg
-    t.className = 'toast' + (bad ? ' bad' : '')
+    t.className = 'toast' + (bad === 'ok' ? ' ok' : bad ? ' bad' : '')
     t.hidden = false
     clearTimeout(toastT)
-    toastT = setTimeout(() => { t.hidden = true }, bad ? 4500 : 2000)
+    toastT = setTimeout(() => { t.hidden = true }, bad === true || msg.length > 40 ? 4500 : 2000)
   }
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text == null ? '' : text })
   const pad = (n) => String(n).padStart(2, '0')
@@ -474,7 +512,35 @@ button, input, textarea { font-family: inherit; }
     const d = new Date()
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes())
   }
-  const newBatch = (ids) => ({ name: stamp(), label: '', ids: ids || [], t: Date.now() })
+  const newBatch = (ids) => ({ name: stamp(), label: '', ids: ids || [], t: Date.now(), saved: null, qids: [] })
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  function savedText() {
+    const v = state.batch && state.batch.saved
+    if (!v || !v.t) return ''
+    const d = new Date(v.t)
+    const day = d.toDateString() === new Date().toDateString() ? '' : MON[d.getMonth()] + ' ' + d.getDate() + ' '
+    return 'Saved ' + day + pad(d.getHours()) + ':' + pad(d.getMinutes()) + (v.how === 'zip' ? ' · ZIP' : v.how === 'share' ? ' · Save to Files' : '')
+  }
+  function markSaved(how) {
+    state.batch.saved = { t: Date.now(), how }
+    saveBatch()
+    render()
+  }
+  function noteQueue(h) {
+    if (!h || !h.q || !state.batch) return
+    if (!Array.isArray(state.batch.qids)) state.batch.qids = []
+    if (!state.batch.qids.includes(h.q[2])) state.batch.qids.push(h.q[2])
+  }
+  function activeQids() {
+    const set = new Set()
+    for (const id of ids()) { const h = state.files.get(id).header; if (h && h.q) set.add(h.q[2]) }
+    return (state.batch.qids || []).filter((q) => set.has(q))
+  }
+  function qlabel(qid, k, multi) {
+    const P = (state.batch.qids || []).indexOf(qid) + 1
+    return (multi && P ? 'P' + P + ' · ' : '') + '#' + k
+  }
+  const qbadge = (h) => (h && h.q ? qlabel(h.q[2], h.q[0], activeQids().length > 1) : '')
   function saveBatch() {
     if (!state.batch) return
     state.batch.t = Date.now()
@@ -504,11 +570,15 @@ button, input, textarea { font-family: inherit; }
     if (!s) s = { id: p.id, n: p.n, header: null, parts: {} }
     if (s.n !== p.n) return { bad: 'Code numbering does not match this file (' + p.n + ' vs ' + s.n + ').' }
     if (!state.batch) state.batch = newBatch()
-    if (!state.batch.ids.includes(s.id)) state.batch.ids.push(s.id)
+    if (!state.batch.ids.includes(s.id)) {
+      state.batch.ids.push(s.id)
+      state.batch.saved = null
+    }
     state.files.set(s.id, s)
     state.focus = s.id
     const newHeader = p.header && JSON.stringify(p.header) !== JSON.stringify(s.header)
     if (newHeader) s.header = p.header
+    noteQueue(s.header)
     const dup = !!s.parts[p.index]
     if (!dup) s.parts[p.index] = p.data
     if (newHeader || !dup) saveFile(s)
@@ -542,7 +612,7 @@ button, input, textarea { font-family: inherit; }
       groups.set(h.q[2], g)
     }
     const missing = []
-    for (const g of groups.values()) for (let k = 1; k <= g.K; k++) if (!g.seen.has(k)) missing.push({ k, K: g.K })
+    for (const [qid, g] of groups) for (let k = 1; k <= g.K; k++) if (!g.seen.has(k)) missing.push({ k, K: g.K, qid })
     return { known: groups.size > 0, missing }
   }
   const allDone = () => ids().length > 0 && ids().every((id) => state.bytes.has(id)) && !expected().missing.length
@@ -573,6 +643,94 @@ button, input, textarea { font-family: inherit; }
   }
   const safeType = (t) => (/html|xml|svg|javascript|ecmascript/i.test(t) ? 'text/plain' : t || 'text/plain')
   const meta = (h) => Q.fmtSize(h.s) + ' · ' + h.t
+  const PICS = /^image\/(png|jpeg|gif|webp|bmp|x-icon|vnd\.microsoft\.icon|heic|heif)$/i
+  const isPic = (h) => !!h && PICS.test(h.t || '')
+  function isText(bytes) {
+    if (bytes.indexOf(0) >= 0) return false
+    try {
+      new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      return true
+    } catch (e) {
+      return false
+    }
+  }
+  const kindLabel = (h) => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(h.n || ''); return m ? m[1].toUpperCase() : 'Binary' }
+  const picUrl = (id) => URL.createObjectURL(new Blob([state.bytes.get(id)], { type: state.files.get(id).header.t }))
+  function dropThumb(id) {
+    const u = state.thumbs.get(id)
+    if (u) URL.revokeObjectURL(u)
+    state.thumbs.delete(id)
+  }
+  function thumbCell(id) {
+    const cell = el('span', 'st ok pic')
+    const img = el('img', 'thumb')
+    img.alt = ''
+    img.decoding = 'async'
+    let url = state.thumbs.get(id)
+    if (!url) {
+      url = picUrl(id)
+      state.thumbs.set(id, url)
+    }
+    img.onerror = () => {
+      state.thumbBad.add(id)
+      dropThumb(id)
+      cell.className = 'st ok'
+      cell.textContent = '✓'
+    }
+    img.src = url
+    cell.append(img, el('i', 'tick', '✓'))
+    return cell
+  }
+  function dropPreview() {
+    const pv = state.pv
+    state.pv = null
+    const img = $('imgPrev')
+    img.onload = img.onerror = null
+    img.removeAttribute('src')
+    if (pv && pv.url) URL.revokeObjectURL(pv.url)
+  }
+  function noPreview(h) {
+    $('pvLabel').hidden = true
+    $('imgCard').hidden = true
+    $('noPrev').textContent = 'No preview · ' + kindLabel(h) + ' · ' + Q.fmtSize(h.s) + '. Use Download or Save to Files.'
+    $('noPrev').hidden = false
+  }
+  function renderPreview(id, h) {
+    if (state.pv && state.pv.id === id) return
+    dropPreview()
+    const bytes = state.bytes.get(id)
+    const pic = isPic(h)
+    const text = !pic && isText(bytes)
+    state.pv = { id, url: null, text }
+    $('pvLabel').hidden = !(pic || text)
+    $('imgCard').hidden = !pic
+    $('preview').hidden = !text
+    $('noPrev').hidden = true
+    $('preview').textContent = ''
+    $('pvNote').textContent = ''
+    if (pic) {
+      const url = picUrl(id)
+      state.pv.url = url
+      const img = $('imgPrev')
+      img.alt = h.n
+      img.style.width = ''
+      img.classList.remove('px')
+      img.onload = () => {
+        if (!state.pv || state.pv.url !== url) return
+        const w = img.naturalWidth
+        if (w && w < 96) {
+          img.style.width = Math.min(w * 4, 128) + 'px'
+          img.classList.add('px')
+        }
+      }
+      img.onerror = () => { if (state.pv && state.pv.url === url) noPreview(h) }
+      img.src = url
+    } else if (text) {
+      const t = new TextDecoder().decode(bytes.subarray(0, PREVIEW * 4))
+      $('preview').textContent = t.length > PREVIEW ? t.slice(0, PREVIEW) : t
+      $('pvNote').textContent = t.length > PREVIEW || bytes.length > PREVIEW * 4 ? 'Preview shows the first ' + PREVIEW.toLocaleString() + ' characters.' : ''
+    } else noPreview(h)
+  }
   function setView(v) {
     state.view = v
     for (const [id, name] of [['vEmpty', 'empty'], ['vBatch', 'batch'], ['vFile', 'file'], ['vFinish', 'finish']]) $(id).hidden = name !== v
@@ -597,10 +755,10 @@ button, input, textarea { font-family: inherit; }
     const ok = state.bytes.has(id)
     const err = state.errs.get(id)
     const row = el('div', 'frow')
-    const st = el('span', 'st' + (ok ? ' ok' : err ? ' bad' : ''), ok ? '✓' : err ? '!' : Math.floor((100 * count(s)) / s.n) + '%')
+    const st = ok && isPic(s.header) && !state.thumbBad.has(id) ? thumbCell(id) : el('span', 'st' + (ok ? ' ok' : err ? ' bad' : ''), ok ? '✓' : err ? '!' : Math.floor((100 * count(s)) / s.n) + '%')
     const nm = el('div', 'nm')
     const name = s.header ? (names && names.has(id) ? names.get(id).zip : s.header.n) : 'Waiting for code 1'
-    nm.append(el('b', '', name))
+    nm.append(nameLine(qbadge(s.header), name))
     if (s.header && s.header.p) nm.append(dirLine('dir', s.header.p))
     nm.append(el('span', '', ok ? meta(s.header) : err ? err : count(s) + ' of ' + s.n + ' codes'))
     row.append(st, nm, el('span', 'chev', '›'))
@@ -608,8 +766,15 @@ button, input, textarea { font-family: inherit; }
     return row
   }
   const dirLine = (cls, p) => el('div', cls, '\u200e' + p + '\u200e')
+  function nameLine(badge, name) {
+    const b = el('b', '')
+    if (badge) b.append(el('i', 'qn', badge))
+    b.append(name)
+    return b
+  }
   function render(flash) {
     if (!state.batch || !ids().length) {
+      if (state.pv) dropPreview()
       setView('empty')
       return
     }
@@ -617,28 +782,59 @@ button, input, textarea { font-family: inherit; }
     if (state.view === 'file' && !state.files.has(state.open)) state.view = 'batch'
     if (state.view === 'finish' && !ready().length) state.view = 'batch'
     setView(state.view)
+    if (state.view !== 'file' && state.pv) dropPreview()
     if (state.view === 'batch') renderBatch()
     else if (state.view === 'file') renderFile(flash)
     else renderFinish()
     if (state.scanning) renderScanner(flash)
+    renderTip()
   }
+  const TIPKEY = 'qfd.tipOff'
+  const tipOff = () => { try { return localStorage.getItem(TIPKEY) === '1' } catch (e) { return false } }
+  function renderTip() {
+    const t = $('camTip')
+    const v = state.view
+    const show = !tipOff() && ((v === 'empty' && (state.denied || (state.perm !== null && state.perm !== 'granted'))) || (v === 'batch' && state.denied))
+    const after = v === 'batch' ? $('scan') : $('scanEmpty')
+    if (show && t.previousElementSibling !== after) after.after(t)
+    t.hidden = !show
+  }
+  async function readPerm() {
+    try {
+      const p = await navigator.permissions.query({ name: 'camera' })
+      state.perm = p.state
+      p.onchange = () => { state.perm = p.state; renderTip() }
+    } catch (e) {
+      state.perm = 'unknown'
+    }
+    renderTip()
+    return state.perm
+  }
+  $('tipX').addEventListener('click', () => {
+    try { localStorage.setItem(TIPKEY, '1') } catch (e) {}
+    renderTip()
+  })
   function renderBatch() {
     const b = state.batch
     $('bName').textContent = folder()
+    $('keepNote').textContent = 'Kept on this phone for ' + Math.round(WEEK / 86400000) + ' days.'
     if (document.activeElement !== $('bLabel')) $('bLabel').value = b.label || ''
     const r = ready()
     const exp = expected()
     const total = ids().length + exp.missing.length
     const size = r.reduce((a, id) => a + state.files.get(id).header.s, 0)
     $('bMeta').textContent = r.length + ' of ' + total + (total === 1 ? ' file' : ' files') + ' ready' + (r.length ? ' · ' + Q.fmtSize(size) : '')
+    $('bSaved').textContent = savedText()
+    $('bSaved').hidden = !savedText()
     const list = $('fList')
     list.textContent = ''
     const names = finalNames()
     for (const id of ids()) list.append(fileRow(id, names))
+    const multi = activeQids().length > 1
     for (const m of exp.missing) {
       const row = el('div', 'frow ghost')
       const nm = el('div', 'nm')
-      nm.append(el('b', '', 'File ' + m.k + ' of ' + m.K), el('span', '', 'not scanned yet'))
+      nm.append(nameLine(qlabel(m.qid, m.k, multi), 'File ' + m.k + ' of ' + m.K), el('span', '', 'not scanned yet'))
       row.append(el('span', 'st', '–'), nm)
       list.append(row)
     }
@@ -675,12 +871,9 @@ button, input, textarea { font-family: inherit; }
       chips($('chips'), s, flash)
       return
     }
-    const bytes = state.bytes.get(id)
-    const text = new TextDecoder().decode(bytes.subarray(0, PREVIEW * 4))
-    $('preview').textContent = text.length > PREVIEW ? text.slice(0, PREVIEW) : text
-    $('pvNote').textContent = text.length > PREVIEW || bytes.length > PREVIEW * 4 ? 'Preview shows the first ' + PREVIEW.toLocaleString() + ' characters.' : ''
+    renderPreview(id, h)
     $('dSha').textContent = 'SHA-256 ' + Q.hex(Q.b32dec(h.h)).slice(0, 64)
-    $('copy').hidden = !(navigator.clipboard && navigator.clipboard.writeText)
+    $('copy').hidden = !state.pv.text || !(navigator.clipboard && navigator.clipboard.writeText)
   }
   function renderFinish() {
     const r = ready()
@@ -689,6 +882,8 @@ button, input, textarea { font-family: inherit; }
     const left = ids().length - r.length + expected().missing.length
     $('zName').textContent = folder()
     $('zMeta').textContent = r.length + (r.length === 1 ? ' file · ' : ' files · ') + Q.fmtSize(size) + (left ? ' · ' + left + ' unfinished left out' : '')
+    $('zSavedT').textContent = savedText()
+    $('zSaved').hidden = !savedText()
     const list = $('zList')
     list.textContent = ''
     for (const id of r) {
@@ -762,18 +957,39 @@ button, input, textarea { font-family: inherit; }
     return new Blob([...local, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' })
   }
   const entries = () => { const names = finalNames(); return ready().map((id) => ({ name: names.get(id).flat, path: names.get(id).path, bytes: state.bytes.get(id), type: state.files.get(id).header.t })) }
-  $('zip').addEventListener('click', () => download(zip(folder(), entries()), folder() + '.zip'))
+  const nFiles = (n) => n + (n === 1 ? ' file' : ' files')
+  $('zip').addEventListener('click', () => {
+    const list = entries()
+    const blob = zip(folder(), list)
+    download(blob, folder() + '.zip')
+    markSaved('zip')
+    toast('ZIP ready: ' + folder() + '.zip · ' + nFiles(list.length) + ' · ' + Q.fmtSize(blob.size) + '. Safari saves it to Files › Downloads.')
+  })
   $('shareAll').addEventListener('click', async () => {
+    const list = entries()
+    const files = list.map((e) => new File([e.bytes], e.name, { type: safeType(e.type) }))
+    if (navigator.canShare && !navigator.canShare({ files })) {
+      toast('This phone cannot share these file types. Use Download as folder (ZIP).', true)
+      return
+    }
     try {
-      await navigator.share({ files: entries().map((e) => new File([e.bytes], e.name, { type: safeType(e.type) })) })
+      await navigator.share({ files })
     } catch (e) {
       if (e.name !== 'AbortError') toast('Share failed: ' + e.message, true)
+      return
     }
+    if (!state.batch) return
+    markSaved('share')
+    toast('✓ Saved ' + nFiles(list.length), 'ok')
   })
   $('copyName').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(folder()); toast('Folder name copied') } catch (e) { toast('Copy failed: ' + e.message, true) }
   })
-  $('download').addEventListener('click', () => download(new Blob([state.bytes.get(state.open)], { type: 'application/octet-stream' }), finalNames().get(state.open).flat))
+  $('download').addEventListener('click', () => {
+    const name = finalNames().get(state.open).flat
+    download(new Blob([state.bytes.get(state.open)], { type: 'application/octet-stream' }), name)
+    toast(name + ' sent to Files › Downloads.')
+  })
   $('copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(new TextDecoder().decode(state.bytes.get(state.open))); toast('Copied') } catch (e) { toast('Copy failed: ' + e.message, true) }
   })
@@ -792,6 +1008,7 @@ button, input, textarea { font-family: inherit; }
     state.files.delete(id)
     state.bytes.delete(id)
     state.errs.delete(id)
+    dropThumb(id)
     ls.del(KEY + id)
     saveBatch()
     state.view = 'batch'
@@ -804,11 +1021,17 @@ button, input, textarea { font-family: inherit; }
     state.files.clear()
     state.bytes.clear()
     state.errs.clear()
+    for (const id of [...state.thumbs.keys()]) dropThumb(id)
+    state.thumbBad.clear()
     state.view = 'empty'
     render()
   }
-  $('clear').addEventListener('click', () => { if (confirm('Clear this batch from the phone? Save it first.')) clearBatch() })
-  $('discard').addEventListener('click', () => { if (confirm('Discard this batch and all its codes?')) clearBatch() })
+  function clearAsk() {
+    const v = savedText()
+    return v ? v.replace(/ · .*$/, '').replace(/^Saved/, 'Saved at') + '. Clear this batch from the phone?' : 'Not saved yet. Clear this batch from the phone anyway?'
+  }
+  $('clear').addEventListener('click', () => { if (confirm(clearAsk())) clearBatch() })
+  $('discard').addEventListener('click', () => { if (confirm(clearAsk())) clearBatch() })
   let hitT = 0
   function feedback(cls, msg) {
     const f = $('frame')
@@ -828,6 +1051,32 @@ button, input, textarea { font-family: inherit; }
     $('sFile').textContent = s ? (s.header ? s.header.n : 'Waiting for code 1') + ' · ' + count(s) + ' of ' + s.n : ''
     if (s) chips($('sChips'), s, flash)
     else $('sChips').textContent = ''
+    const miss = stillMissing(exp)
+    $('sMiss').textContent = miss
+    $('sMiss').hidden = !miss
+  }
+  function stillMissing(exp) {
+    const open = ids().filter((id) => !state.bytes.has(id)).map((id) => state.files.get(id))
+    if (!open.length && !exp.missing.length) return ''
+    const nums = (s) => {
+      const m = Q.missing(s.n, s.parts)
+      if (state.errs.has(s.id) && !m.length) return ' (failed)'
+      return m.length === 1 && m[0] === 1 ? ' (code 1)' : m.length ? ' (' + Q.listNums(m) + ')' : ''
+    }
+    const short = (n) => (n.length > 30 ? n.slice(0, 19) + '…' + n.slice(-10) : n)
+    const multi = activeQids().length > 1
+    const blind = open.filter((s) => !s.header)
+    const guess = blind.length === 1 && exp.missing.length === 1 ? blind[0] : null
+    const order = state.batch.qids || []
+    const items = []
+    for (const s of open) if (s.header && s.header.q) items.push({ o: order.indexOf(s.header.q[2]), k: s.header.q[0], t: qlabel(s.header.q[2], s.header.q[0], multi) + ' ' + short(s.header.n) + nums(s) })
+    for (const m of exp.missing) items.push({ o: order.indexOf(m.qid), k: m.k, t: qlabel(m.qid, m.k, multi) + (guess ? nums(guess) : ' not seen yet') })
+    items.sort((a, b) => a.o - b.o || a.k - b.k)
+    const out = items.map((x) => x.t)
+    for (const s of open) if (s.header && !s.header.q) out.push(short(s.header.n) + nums(s))
+    if (!guess) for (const s of blind) out.push((order.length ? '#?' : 'file') + nums(s))
+    if (!out.length) return ''
+    return 'Missing: ' + out.slice(0, 3).join(' · ') + (out.length > 3 ? ' · +' + (out.length - 3) + ' more' : '')
   }
   function onScan(text) {
     if (state.seen.has(text)) {
@@ -850,7 +1099,15 @@ button, input, textarea { font-family: inherit; }
       verify(s.id).then((ok) => {
         feedback(ok ? 'hit' : 'bad', ok ? '✓ ' + s.header.n + ' verified' : state.errs.get(s.id))
         render()
-        if (allDone()) setTimeout(() => { if (state.scanning && allDone()) { closeScanner(); toast('All files are in') } }, 700)
+        if (allDone()) {
+          setTimeout(() => {
+            if (!state.scanning || !allDone()) return
+            state.view = 'finish'
+            closeScanner()
+            window.scrollTo(0, 0)
+            toast('All files are in')
+          }, 700)
+        }
       })
     } else if (!left && !s.header) {
       feedback('', 'All data codes in. Scan code 1 of this file too (it holds the name).')
@@ -930,9 +1187,15 @@ button, input, textarea { font-family: inherit; }
       })
     } catch (e) {
       $('scanner').hidden = true
-      toast(e.name === 'NotAllowedError' ? 'Camera access was denied. In Safari tap aA › Website Settings › Camera › Allow.' : 'Camera error: ' + e.message, true)
+      if (e.name === 'NotAllowedError') {
+        state.denied = true
+        renderTip()
+      }
+      toast(e.name === 'NotAllowedError' ? 'Camera access was denied. Allow it in iPhone Settings › Apps › Safari › Camera.' : 'Camera error: ' + e.message, true)
       return
     }
+    state.denied = false
+    readPerm().then((p) => { if (p === 'granted') { try { localStorage.setItem(TIPKEY, '1') } catch (e) {} renderTip() } })
     const v = $('video')
     v.srcObject = state.stream
     try { await v.play() } catch (e) {}
@@ -1033,13 +1296,19 @@ button, input, textarea { font-family: inherit; }
         return !!s
       })
       state.batch = b.ids.length ? b : null
-      if (state.batch) saveBatch()
+      if (state.batch) {
+        if (!b.saved || !b.saved.t) b.saved = null
+        if (!Array.isArray(b.qids)) b.qids = []
+        for (const id of b.ids) noteQueue(state.files.get(id).header)
+        saveBatch()
+      }
       else ls.del(BKEY)
     }
     await fromHash()
     if (/[?&]v=/.test(location.search)) cleanUrl()
     await verifyAll()
     render()
+    readPerm()
     checkUpdate()
   }
   window.addEventListener('hashchange', () => { fromHash().then(render) })
