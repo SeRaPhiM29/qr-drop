@@ -185,6 +185,10 @@ button, input, textarea { font-family: inherit; }
 .imgcard img { display: block; max-width: 100%; max-height: 44vh; height: auto; border-radius: 6px; }
 .imgcard img.px { image-rendering: pixelated; border-radius: 0; }
 .noprev { background: var(--card); border-radius: var(--r); padding: 14px 16px; margin-top: 20px; color: var(--text2); font-size: 15px; line-height: 1.4; }
+.anyline { font-size: 13.5px; color: var(--text2); margin-top: -4px; }
+.missbox { margin: 4px 0 6px; }
+.missbox .note { margin: 8px 4px 0; line-height: 1.4; }
+.scanner .foot .sbar { margin: 2px 0 4px; height: 5px; }
 .frow .st.pic { position: relative; height: 36px; padding: 0; background: none; }
 .frow .st.pic .thumb { display: block; width: 36px; height: 36px; border-radius: 8px; object-fit: cover; background: var(--card2); }
 .frow .st.pic .tick {
@@ -240,7 +244,12 @@ button, input, textarea { font-family: inherit; }
         <div class="status" id="fStatus"></div>
         <div style="height:12px"></div>
         <div class="chips" id="chips"></div>
+        <div class="anyline" id="fAny" hidden>Any code of this file helps.</div>
       </div>
+    </div>
+    <div class="missbox" id="fMiss" hidden>
+      <button class="btn primary block" id="scanMiss">Scan missing codes</button>
+      <p class="note" id="missHint"></p>
     </div>
     <div id="fReady">
       <div class="btns full">
@@ -287,6 +296,7 @@ button, input, textarea { font-family: inherit; }
     <div class="sfile" id="sFile"></div>
     <div class="smiss" id="sMiss" hidden></div>
     <div class="chips" id="sChips"></div>
+    <div class="bar sbar" id="sBarW" hidden><i id="sBar"></i></div>
     <div class="sstat" id="sStat" hidden></div>
   </div>
 </div>
@@ -294,8 +304,9 @@ button, input, textarea { font-family: inherit; }
 <script>
 (function (root) {
   'use strict'
-  const VERSION = '1.2.2'
+  const VERSION = '1.2.3'
   const MAGIC = 'QD1'
+  const MAGIC2 = 'QD2'
   const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
   const B32_INDEX = new Int16Array(128).fill(-1)
   for (let i = 0; i < 32; i++) B32_INDEX[B32.charCodeAt(i)] = i
@@ -372,9 +383,10 @@ button, input, textarea { font-family: inherit; }
   function parseCode(text) {
     const s = String(text || '').trim()
     let frag = s
-    const h = s.indexOf('#' + MAGIC + ':')
+    const h = s.search(/#QD[12]:/)
     if (h >= 0) frag = s.slice(h + 1)
-    if (!frag.startsWith(MAGIC + ':')) {
+    const v = frag.startsWith(MAGIC + ':') ? 1 : frag.startsWith(MAGIC2 + ':') ? 2 : 0
+    if (!v) {
       if (/^QD\d+:/.test(frag)) throw new Error('This code is from a newer QR File Drop. Update the page.')
       throw new Error('Not a QR File Drop code')
     }
@@ -383,14 +395,17 @@ button, input, textarea { font-family: inherit; }
     const [, id, is, ns, crc, data, hb] = f
     const index = Number(is)
     const n = Number(ns)
-    if (!/^[A-Z2-7]{8}$/.test(id) || !Number.isInteger(index) || !Number.isInteger(n) || index < 1 || n < 1 || index > n) {
+    const lo = v === 2 ? 0 : 1
+    if (!/^[A-Z2-7]{8}$/.test(id) || !Number.isInteger(index) || !Number.isInteger(n) || index < lo || n < 1 || (v === 1 && index > n) || index > 999999) {
       throw new Error('Damaged code (numbering)')
     }
+    if (v === 2 && (index === 0) !== (f.length === 7)) throw new Error('Damaged code (fields)')
     const bytes = b32dec(data)
-    if (crc32(bytes) !== crc) throw new Error('Code ' + index + ' read badly (checksum). Scan it again.')
+    if (crc32(bytes) !== crc) throw new Error((index ? 'Code ' + index : 'The header code') + ' read badly (checksum). Scan it again.')
     let header = null
-    if (index === 1) {
+    if (index === lo) {
       if (!hb) throw new Error('Damaged code 1 (no header)')
+      if (v === 2 && data) throw new Error('Damaged code 1 (fields)')
       try {
         header = JSON.parse(dec.decode(b32dec(hb)))
       } catch (e) {
@@ -406,8 +421,91 @@ button, input, textarea { font-family: inherit; }
       }
       const q = header.q
       if (!(Array.isArray(q) && q.length === 3 && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 1 && q[0] <= q[1] && /^[A-Z2-7]{1,8}$/.test(q[2]))) delete header.q
+      if (v === 2 && !(Number.isInteger(header.b) && header.b >= 1 && n === Math.ceil(header.c / header.b))) throw new Error('Damaged code 1 (header fields)')
     }
-    return { id, index, n, data, header }
+    return { v, id, index, n, data, header }
+  }
+  function fnv(str) {
+    let h = 0x811c9dc5
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193) >>> 0
+    return h
+  }
+  function fountainRow(id, seed, k) {
+    const m = new Uint32Array((k + 31) >>> 5)
+    if (seed <= k) {
+      m[(seed - 1) >>> 5] = 1 << ((seed - 1) & 31)
+      return m
+    }
+    let x = (fnv(id) ^ Math.imul(seed, 0x9e3779b1)) >>> 0
+    for (let w = 0; w < m.length; w++) {
+      x = (x + 0x6d2b79f5) >>> 0
+      let t = Math.imul(x ^ (x >>> 15), x | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      m[w] = (t ^ (t >>> 14)) >>> 0
+    }
+    if (k & 31) m[m.length - 1] &= (1 << (k & 31)) - 1
+    if (m.every((w) => !w)) m[((seed - 1) % k) >>> 5] |= 1 << (((seed - 1) % k) & 31)
+    return m
+  }
+  function xorInto(a, b) {
+    for (let i = 0; i < a.length; i++) a[i] ^= b[i]
+  }
+  class Fountain {
+    constructor(id, k) {
+      this.id = id
+      this.k = k
+      this.rank = 0
+      this.piv = new Array(k).fill(null)
+    }
+    add(seed, bytes) {
+      if (!(seed >= 1)) return false
+      const m = fountainRow(this.id, seed, this.k)
+      const d = Uint8Array.from(bytes)
+      for (let w = 0; w < m.length; w++) {
+        while (m[w]) {
+          const p = (w << 5) + (31 - Math.clz32(m[w] & -m[w]))
+          const r = this.piv[p]
+          if (!r) {
+            this.piv[p] = { m, d }
+            this.rank++
+            return true
+          }
+          if (r.d.length !== d.length) throw new Error('Code sizes do not match. Discard and scan again.')
+          xorInto(m, r.m)
+          xorInto(d, r.d)
+        }
+      }
+      return false
+    }
+    get done() {
+      return this.rank === this.k
+    }
+    solve() {
+      if (!this.done) throw new Error('Need ' + (this.k - this.rank) + ' more code' + (this.k - this.rank > 1 ? 's' : ''))
+      if (this.out) return this.out
+      const B = this.piv[0].d.length
+      for (let p = this.k - 1; p >= 0; p--) {
+        const r = this.piv[p]
+        for (let w = p >>> 5; w < r.m.length; w++) {
+          let bits = r.m[w]
+          if (w === p >>> 5) bits &= ~(((2 << (p & 31)) - 1) | 0)
+          while (bits) {
+            const j = (w << 5) + (31 - Math.clz32(bits & -bits))
+            bits &= bits - 1
+            xorInto(r.d, this.piv[j].d)
+          }
+        }
+      }
+      const out = new Uint8Array(this.k * B)
+      for (let p = 0; p < this.k; p++) out.set(this.piv[p].d, p * B)
+      this.out = out
+      return out
+    }
+  }
+  function fountainFrom(id, k, parts) {
+    const f = new Fountain(id, k)
+    for (const seed of Object.keys(parts).map(Number).sort((a, b) => a - b)) f.add(seed, b32dec(parts[seed]))
+    return f
   }
   function missing(n, parts) {
     const out = []
@@ -431,6 +529,16 @@ button, input, textarea { font-family: inherit; }
       packed.set(c, o)
       o += c.length
     }
+    return unpack(header, packed)
+  }
+  async function assemble2(id, header, n, parts) {
+    const f = fountainFrom(id, n, parts)
+    if (!f.done) throw new Error('Need ' + (n - f.rank) + ' more code' + (n - f.rank > 1 ? 's' : '') + ' (any)')
+    const all = f.solve()
+    if (all.length < header.c || header.b * n !== all.length) throw new Error('Size mismatch: got ' + all.length + ' bytes of packed data, expected ' + header.c + '. Discard and scan again.')
+    return unpack(header, all.subarray(0, header.c))
+  }
+  async function unpack(header, packed) {
     let bytes
     try {
       bytes = header.z === 'n' ? packed : await inflate(packed)
@@ -456,7 +564,7 @@ button, input, textarea { font-family: inherit; }
     if (n < 1024) return n + ' B'
     return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB'
   }
-  const api = { VERSION, MAGIC, b32enc, b32dec, crc32, sha256, hex, pipe, inflate, cleanName, cleanDir, parseCode, missing, assemble, listNums, fmtSize }
+  const api = { VERSION, MAGIC, MAGIC2, b32enc, b32dec, crc32, sha256, hex, pipe, inflate, cleanName, cleanDir, parseCode, missing, assemble, assemble2, fountainRow, Fountain, fountainFrom, listNums, fmtSize }
   root.QFD = api
   if (typeof module === 'object' && module.exports) module.exports = api
 })(typeof self !== 'undefined' ? self : globalThis)
@@ -485,8 +593,10 @@ button, input, textarea { font-family: inherit; }
   const state = {
     batch: null, files: new Map(), bytes: new Map(), errs: new Map(), view: 'empty', open: null, focus: null,
     scanning: false, stream: null, seen: new Set(), turn: 0, cycle: 0, best: null, lastMsg: 0, latest: null,
-    stats: { tries: 0, hits: 0, t0: 0 }, wake: null, perm: null, denied: false, pv: null, thumbs: new Map(), thumbBad: new Set()
+    stats: { tries: 0, hits: 0, t0: 0 }, wake: null, perm: null, denied: false, pv: null, thumbs: new Map(), thumbBad: new Set(),
+    fount: new Map(), want: null, back: null, sess: new Map(), reader: ''
   }
+  const forceJsqr = /[?&]reader=jsqr\b/i.test(location.search)
   const debug = (() => {
     const m = /[?&]debug(=([^&]*))?/.exec(location.search)
     try {
@@ -567,8 +677,21 @@ button, input, textarea { font-family: inherit; }
       return { bad: e.message }
     }
     let s = state.files.get(p.id) || ls.get(KEY + p.id)
-    if (!s) s = { id: p.id, n: p.n, header: null, parts: {} }
+    if (!s) s = p.v === 2 ? { id: p.id, v: 2, n: p.n, header: null, parts: {} } : { id: p.id, n: p.n, header: null, parts: {} }
     if (s.n !== p.n) return { bad: 'Code numbering does not match this file (' + p.n + ' vs ' + s.n + ').' }
+    if (ver(s) !== p.v) return { bad: 'Code format does not match this file. Remove it and scan again.' }
+    let dup
+    if (p.v === 2) {
+      if (p.index === 0) dup = !!s.header && JSON.stringify(p.header) === JSON.stringify(s.header)
+      else if (s.parts[p.index]) dup = true
+      else {
+        try {
+          dup = !fountain(s).add(p.index, Q.b32dec(p.data))
+        } catch (e) {
+          return { bad: e.message }
+        }
+      }
+    } else dup = !!s.parts[p.index]
     if (!state.batch) state.batch = newBatch()
     if (!state.batch.ids.includes(s.id)) {
       state.batch.ids.push(s.id)
@@ -579,18 +702,27 @@ button, input, textarea { font-family: inherit; }
     const newHeader = p.header && JSON.stringify(p.header) !== JSON.stringify(s.header)
     if (newHeader) s.header = p.header
     noteQueue(s.header)
-    const dup = !!s.parts[p.index]
-    if (!dup) s.parts[p.index] = p.data
+    if (!dup && (p.v === 1 || p.index > 0)) s.parts[p.index] = p.data
     if (newHeader || !dup) saveFile(s)
     saveBatch()
-    return dup ? { dup: p.index, id: s.id } : { added: p.index, id: s.id }
+    return dup ? { dup: p.index, id: s.id, v: p.v } : { added: p.index, id: s.id, v: p.v }
   }
+  const ver = (s) => (s && s.v === 2 ? 2 : 1)
+  function fountain(s) {
+    let f = state.fount.get(s.id)
+    if (!f) {
+      f = Q.fountainFrom(s.id, s.n, s.parts)
+      state.fount.set(s.id, f)
+    }
+    return f
+  }
+  const need = (s) => s.n - count(s)
   async function verify(id) {
     if (state.bytes.has(id)) return true
     const s = state.files.get(id)
     if (!complete(s)) return false
     try {
-      state.bytes.set(id, await Q.assemble(s.header, s.n, s.parts))
+      state.bytes.set(id, ver(s) === 2 ? await Q.assemble2(id, s.header, s.n, s.parts) : await Q.assemble(s.header, s.n, s.parts))
       state.errs.delete(id)
       return true
     } catch (e) {
@@ -757,7 +889,7 @@ button, input, textarea { font-family: inherit; }
     const row = el('div', 'frow')
     const st = ok && isPic(s.header) && !state.thumbBad.has(id) ? thumbCell(id) : el('span', 'st' + (ok ? ' ok' : err ? ' bad' : ''), ok ? '✓' : err ? '!' : Math.floor((100 * count(s)) / s.n) + '%')
     const nm = el('div', 'nm')
-    const name = s.header ? (names && names.has(id) ? names.get(id).zip : s.header.n) : 'Waiting for code 1'
+    const name = s.header ? (names && names.has(id) ? names.get(id).zip : s.header.n) : waitName(s)
     nm.append(nameLine(qbadge(s.header), name))
     if (s.header && s.header.p) nm.append(dirLine('dir', s.header.p))
     nm.append(el('span', '', ok ? meta(s.header) : err ? err : count(s) + ' of ' + s.n + ' codes'))
@@ -765,6 +897,7 @@ button, input, textarea { font-family: inherit; }
     row.addEventListener('click', () => openFile(id))
     return row
   }
+  const waitName = (s) => (ver(s) === 2 ? 'Waiting for the header code' : 'Waiting for code 1')
   const dirLine = (cls, p) => el('div', cls, '\u200e' + p + '\u200e')
   function nameLine(badge, name) {
     const b = el('b', '')
@@ -857,18 +990,32 @@ button, input, textarea { font-family: inherit; }
     $('fReady').hidden = !ok
     const fin = ok ? finalNames().get(id) : null
     const saved = !fin ? '' : (fin.flat !== h.n ? ' · saved as ' + fin.flat : '') + (fin.zip !== h.n && fin.zip !== fin.flat ? ' · in ZIP ' + fin.zip : '')
-    $('fName').textContent = h ? h.n : 'Waiting for code 1'
-    $('fMeta').textContent = h ? meta(h) + ' · ' + s.n + (s.n === 1 ? ' code' : ' codes') + saved : s.n + ' codes · scan code 1 for the name'
+    const v2 = ver(s) === 2
+    const fast = v2 ? ' · Fast mode' : ''
+    $('fName').textContent = h ? h.n : waitName(s)
+    $('fMeta').textContent = h ? meta(h) + ' · ' + s.n + (s.n === 1 ? ' code' : ' codes') + fast + saved : s.n + ' codes' + fast + (v2 ? ' · scan the header code for the name' : ' · scan code 1 for the name')
     $('fDir').textContent = h && h.p ? '\u200e' + h.p + '\u200e' : ''
     $('fDir').hidden = !(h && h.p)
+    $('fMiss').hidden = ok
     if (!ok) {
       const have = count(s)
       $('bar').style.width = (100 * have) / s.n + '%'
-      const miss = Q.missing(s.n, s.parts)
       const err = state.errs.get(id)
-      $('fStatus').textContent = err || have + ' of ' + s.n + ' received' + (miss.length && miss.length <= 12 ? ' · missing ' + Q.listNums(miss) : '')
+      let st
+      if (v2) st = have + ' of ' + s.n + (need(s) ? ' · any ' + need(s) + ' more' : h ? '' : ' · waiting for the header code')
+      else {
+        const miss = Q.missing(s.n, s.parts)
+        st = have + ' of ' + s.n + ' received' + (miss.length && miss.length <= 12 ? ' · missing ' + Q.listNums(miss) : '')
+      }
+      $('fStatus').textContent = err || st
       $('fStatus').className = 'status' + (err ? ' err' : '')
-      chips($('chips'), s, flash)
+      $('chips').hidden = v2
+      $('fAny').hidden = !v2
+      if (v2) $('chips').textContent = ''
+      else chips($('chips'), s, flash)
+      const k = h && h.q ? '#' + h.q[0] : ''
+      const who = k ? 'file ' + k : 'this file'
+      $('missHint').textContent = 'On the laptop: click ' + who + ' and choose This file only, or ' + (v2 ? 'keep scanning: any code of this file helps.' : 'wait for the loop to come back.')
       return
     }
     renderPreview(id, h)
@@ -1008,6 +1155,7 @@ button, input, textarea { font-family: inherit; }
     state.files.delete(id)
     state.bytes.delete(id)
     state.errs.delete(id)
+    state.fount.delete(id)
     dropThumb(id)
     ls.del(KEY + id)
     saveBatch()
@@ -1021,6 +1169,7 @@ button, input, textarea { font-family: inherit; }
     state.files.clear()
     state.bytes.clear()
     state.errs.clear()
+    state.fount.clear()
     for (const id of [...state.thumbs.keys()]) dropThumb(id)
     state.thumbBad.clear()
     state.view = 'empty'
@@ -1048,9 +1197,12 @@ button, input, textarea { font-family: inherit; }
     const s = state.files.get(state.focus)
     if (exp.known || ids().length > 1) $('sCount').textContent = ready().length + ' / ' + (ids().length + exp.missing.length) + ' files'
     else $('sCount').textContent = s ? count(s) + ' / ' + s.n : ''
-    $('sFile').textContent = s ? (s.header ? s.header.n : 'Waiting for code 1') + ' · ' + count(s) + ' of ' + s.n : ''
-    if (s) chips($('sChips'), s, flash)
+    const v2 = !!s && ver(s) === 2
+    $('sFile').textContent = s ? (s.header ? s.header.n : waitName(s)) + ' · ' + count(s) + ' of ' + s.n + (v2 && need(s) ? ' · any ' + need(s) + ' more' : '') : ''
+    if (s && !v2) chips($('sChips'), s, flash)
     else $('sChips').textContent = ''
+    $('sBarW').hidden = !v2
+    if (v2) $('sBar').style.width = (100 * count(s)) / s.n + '%'
     const miss = stillMissing(exp)
     $('sMiss').textContent = miss
     $('sMiss').hidden = !miss
@@ -1059,6 +1211,11 @@ button, input, textarea { font-family: inherit; }
     const open = ids().filter((id) => !state.bytes.has(id)).map((id) => state.files.get(id))
     if (!open.length && !exp.missing.length) return ''
     const nums = (s) => {
+      if (ver(s) === 2) {
+        const k = need(s)
+        if (state.errs.has(s.id) && !k) return ' (failed)'
+        return !s.header ? (k ? ' (header + any ' + k + ' more)' : ' (header)') : k ? ' (any ' + k + ' more)' : ''
+      }
       const m = Q.missing(s.n, s.parts)
       if (state.errs.has(s.id) && !m.length) return ' (failed)'
       return m.length === 1 && m[0] === 1 ? ' (code 1)' : m.length ? ' (' + Q.listNums(m) + ')' : ''
@@ -1069,12 +1226,15 @@ button, input, textarea { font-family: inherit; }
     const guess = blind.length === 1 && exp.missing.length === 1 ? blind[0] : null
     const order = state.batch.qids || []
     const items = []
-    for (const s of open) if (s.header && s.header.q) items.push({ o: order.indexOf(s.header.q[2]), k: s.header.q[0], t: qlabel(s.header.q[2], s.header.q[0], multi) + ' ' + short(s.header.n) + nums(s) })
-    for (const m of exp.missing) items.push({ o: order.indexOf(m.qid), k: m.k, t: qlabel(m.qid, m.k, multi) + (guess ? nums(guess) : ' not seen yet') })
-    items.sort((a, b) => a.o - b.o || a.k - b.k)
+    const want = state.want
+    for (const s of open) if (s.header && s.header.q) items.push({ w: s.id === want, o: order.indexOf(s.header.q[2]), k: s.header.q[0], t: qlabel(s.header.q[2], s.header.q[0], multi) + ' ' + short(s.header.n) + nums(s) })
+    for (const m of exp.missing) items.push({ w: !!guess && guess.id === want, o: order.indexOf(m.qid), k: m.k, t: qlabel(m.qid, m.k, multi) + (guess ? nums(guess) : ' not seen yet') })
+    items.sort((a, b) => b.w - a.w || a.o - b.o || a.k - b.k)
     const out = items.map((x) => x.t)
-    for (const s of open) if (s.header && !s.header.q) out.push(short(s.header.n) + nums(s))
-    if (!guess) for (const s of blind) out.push((order.length ? '#?' : 'file') + nums(s))
+    const tail = []
+    for (const s of open) if (s.header && !s.header.q) tail.push({ w: s.id === want, t: short(s.header.n) + nums(s) })
+    if (!guess) for (const s of blind) tail.push({ w: s.id === want, t: (order.length ? '#?' : 'file') + nums(s) })
+    for (const x of tail) x.w ? out.unshift(x.t) : out.push(x.t)
     if (!out.length) return ''
     return 'Missing: ' + out.slice(0, 3).join(' · ') + (out.length > 3 ? ' · +' + (out.length - 3) + ' more' : '')
   }
@@ -1092,9 +1252,15 @@ button, input, textarea { font-family: inherit; }
     const s = state.files.get(r.id)
     const name = s.header ? s.header.n : 'file'
     const left = s.n - count(s)
-    if (r.dup) feedback('', 'Already have ' + name + ' ' + r.dup)
+    const seed = r.dup !== undefined ? r.dup : r.added
+    note(s, seed)
+    if (r.v === 2) {
+      const more = left ? ' · any ' + left + ' more' : ''
+      if (r.dup !== undefined) feedback('', (seed ? 'Nothing new for ' : 'Already have the header of ') + name + more)
+      else feedback('hit', 'Got ' + name + (seed ? '' : ' header') + more)
+    } else if (r.dup !== undefined) feedback('', 'Already have ' + name + ' ' + r.dup)
     else feedback('hit', 'Got ' + name + ' ' + r.added + (left ? ' · ' + left + ' left' : ''))
-    render(r.added)
+    render(r.v === 2 ? undefined : r.added)
     if (complete(s) && !state.bytes.has(s.id)) {
       verify(s.id).then((ok) => {
         feedback(ok ? 'hit' : 'bad', ok ? '✓ ' + s.header.n + ' verified' : state.errs.get(s.id))
@@ -1110,37 +1276,89 @@ button, input, textarea { font-family: inherit; }
         }
       })
     } else if (!left && !s.header) {
-      feedback('', 'All data codes in. Scan code 1 of this file too (it holds the name).')
+      feedback('', r.v === 2 ? 'All data in. Scan the header code of this file too (it holds the name).' : 'All data codes in. Scan code 1 of this file too (it holds the name).')
     }
+  }
+  function note(s, seed) {
+    let x = state.sess.get(s.id)
+    if (!x) state.sess.set(s.id, (x = { seeds: new Set(), lo: Infinity, hi: 0 }))
+    if (!(seed >= 1)) return
+    x.seeds.add(seed)
+    x.lo = Math.min(x.lo, seed)
+    x.hi = Math.max(x.hi, seed)
+  }
+  function seenText() {
+    const s = state.files.get(state.focus)
+    const x = s && state.sess.get(s.id)
+    if (!x || !x.hi) return ''
+    if (ver(s) !== 2) return ' · seen ' + x.seeds.size + ' of ' + s.n + ' codes'
+    const shown = x.hi - x.lo + 1
+    return ' · seen ' + x.seeds.size + ' of ' + shown + ' shown (' + Math.round((100 * x.seeds.size) / shown) + ' %)'
   }
   const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'
   const JSQR_SRI = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx'
   const WORKER = '\nonmessage = (e) => { let r = null; try { r = jsQR(e.data.d, e.data.w, e.data.h, { inversionAttempts: "dontInvert" }) } catch (x) {} postMessage({ r: r ? r.data : null, m: e.data.m }) }'
+  const ZX = 'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js'
+  const ZX_SRI = 'sha384-4bgR7L4gLLFj4JAqkIitb1UdvY6YljSWi2e40joYsNNWINRFTKQuWvMBMVIeFOgh'
+  const ZXW = 'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/reader/zxing_reader.wasm'
+  const ZXW_SRI = 'sha384-e1dVFHrX4R8BrSuqYyKC65taezRJ6znlrUR+y30+08/evqUQM6lF441rMNJmrBbu'
+  const ZWORKER = '\nlet ready = null\nconst OPT = { formats: ["QRCode"], tryRotate: false, tryInvert: false, maxNumberOfSymbols: 1 }\nonmessage = async (e) => { const q = e.data; if (q.wasm) { ready = ZXingWASM.prepareZXingModule({ overrides: { wasmBinary: q.wasm }, fireImmediately: true }); ready.then(() => postMessage({ ok: 1 }), (x) => postMessage({ fail: String(x) })); return } let r = null; try { await ready; const o = await ZXingWASM.readBarcodes({ data: q.d, width: q.w, height: q.h }, OPT); if (o.length && o[0].isValid) r = o[0].text } catch (x) {} postMessage({ r, m: q.m }) }'
   const CROPS = [[0.95, 640], [0.7, 600], [0.5, 540]]
   const READERS = Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))
   let reader = null
+  async function grab(url, sri, how) {
+    const r = await fetch(url, { integrity: sri, mode: 'cors' })
+    if (!r.ok) throw new Error('HTTP ' + r.status)
+    return how === 'buf' ? r.arrayBuffer() : r.text()
+  }
+  function wire(w) {
+    w.busy = false
+    w.onerror = null
+    w.onmessage = (e) => {
+      w.busy = false
+      const r = e.data || {}
+      state.stats.tries++
+      if (r.r) {
+        state.stats.hits++
+        state.best = r.m
+      }
+      if (r.r && state.scanning) onScan(r.r)
+    }
+    return w
+  }
+  function boot1(w, wasm) {
+    return new Promise((ok, no) => {
+      const t = setTimeout(() => no(new Error('timeout')), 20000)
+      w.onerror = (e) => { clearTimeout(t); no(new Error(e.message || 'worker error')) }
+      w.onmessage = (e) => {
+        clearTimeout(t)
+        if (e.data && e.data.ok) ok(w)
+        else no(new Error((e.data && e.data.fail) || 'init failed'))
+      }
+      w.postMessage({ wasm }, [wasm])
+    })
+  }
+  async function loadZxing() {
+    const [code, wasm] = await Promise.all([grab(ZX, ZX_SRI, 'text'), grab(ZXW, ZXW_SRI, 'buf')])
+    const url = URL.createObjectURL(new Blob([code, ZWORKER], { type: 'text/javascript' }))
+    const ws = Array.from({ length: READERS }, () => new Worker(url))
+    try {
+      await Promise.all(ws.map((w) => boot1(w, wasm.slice(0))))
+    } catch (e) {
+      for (const w of ws) w.terminate()
+      throw e
+    }
+    return ws.map(wire)
+  }
+  async function loadJsqr() {
+    const code = await grab(JSQR, JSQR_SRI, 'text')
+    const url = URL.createObjectURL(new Blob([code, WORKER], { type: 'text/javascript' }))
+    return Array.from({ length: READERS }, () => wire(new Worker(url)))
+  }
   function loadReader() {
     if (!reader) {
-      reader = fetch(JSQR, { integrity: JSQR_SRI, mode: 'cors' })
-        .then((r) => r.text())
-        .then((code) => {
-          const url = URL.createObjectURL(new Blob([code, WORKER], { type: 'text/javascript' }))
-          return Array.from({ length: READERS }, () => {
-            const w = new Worker(url)
-            w.busy = false
-            w.onmessage = (e) => {
-              w.busy = false
-              const r = e.data || {}
-              state.stats.tries++
-              if (r.r) {
-                state.stats.hits++
-                state.best = r.m
-              }
-              if (r.r && state.scanning) onScan(r.r)
-            }
-            return w
-          })
-        })
+      reader = (forceJsqr ? Promise.reject(new Error('forced')) : loadZxing())
+        .then((ws) => { state.reader = 'zxing'; return ws }, () => loadJsqr().then((ws) => { state.reader = 'jsQR'; return ws }))
         .catch((e) => {
           reader = null
           throw e
@@ -1169,7 +1387,7 @@ button, input, textarea { font-family: inherit; }
     if ($('video').readyState >= 2) for (const w of ws) if (!w.busy) decodeFrame(w)
     const now = Date.now()
     if (now - state.lastMsg > 5000) feedback('', 'Move closer until one code fills the frame.')
-    if (debug) $('sStat').textContent = (state.stats.tries / Math.max(0.5, (now - state.stats.t0) / 1000)).toFixed(1) + ' tries/s · ' + state.stats.hits + ' reads · ' + ws.length + ' readers'
+    if (debug) $('sStat').textContent = state.reader + ' · ' + (state.stats.tries / Math.max(0.5, (now - state.stats.t0) / 1000)).toFixed(1) + ' tries/s · ' + state.stats.hits + ' reads · ' + ws.length + ' readers' + seenText()
     requestAnimationFrame(() => tick(ws))
   }
   async function openScanner() {
@@ -1209,6 +1427,7 @@ button, input, textarea { font-family: inherit; }
       return
     }
     state.seen.clear()
+    state.sess.clear()
     for (const x of w) x.busy = false
     state.best = null
     state.stats = { tries: 0, hits: 0, t0: Date.now() }
@@ -1237,11 +1456,27 @@ button, input, textarea { font-family: inherit; }
     state.stream = null
     $('video').srcObject = null
     $('scanner').hidden = true
-    if (state.view !== 'finish') state.view = 'batch'
+    const back = state.back
+    state.back = null
+    state.want = null
+    if (state.view !== 'finish') state.view = back && state.files.has(back) ? 'file' : 'batch'
+    if (state.view === 'file') state.open = back
     render()
   }
-  $('scan').addEventListener('click', openScanner)
-  $('scanEmpty').addEventListener('click', openScanner)
+  function plain() {
+    state.want = null
+    state.back = null
+    openScanner()
+  }
+  $('scan').addEventListener('click', plain)
+  $('scanEmpty').addEventListener('click', plain)
+  $('scanMiss').addEventListener('click', () => {
+    const id = state.open
+    state.focus = id
+    state.want = id
+    state.back = id
+    openScanner()
+  })
   $('close').addEventListener('click', closeScanner)
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.scanning) closeScanner() })
   async function fromHash() {
