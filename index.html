@@ -304,7 +304,7 @@ button, input, textarea { font-family: inherit; }
 <script>
 (function (root) {
   'use strict'
-  const VERSION = '1.2.4'
+  const VERSION = '1.2.5'
   const MAGIC = 'QD1'
   const MAGIC2 = 'QD2'
   const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -1105,12 +1105,27 @@ button, input, textarea { font-family: inherit; }
   }
   const entries = () => { const names = finalNames(); return ready().map((id) => ({ name: names.get(id).flat, path: names.get(id).path, bytes: state.bytes.get(id), type: state.files.get(id).header.t })) }
   const nFiles = (n) => n + (n === 1 ? ' file' : ' files')
-  $('zip').addEventListener('click', () => {
+  $('zip').addEventListener('click', async () => {
     const list = entries()
+    const name = folder() + '.zip'
     const blob = zip(folder(), list)
-    download(blob, folder() + '.zip')
+    const info = name + ' · ' + nFiles(list.length) + ' · ' + Q.fmtSize(blob.size)
+    const file = new File([blob], name, { type: 'application/zip' })
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] })
+      } catch (e) {
+        if (e.name !== 'AbortError') toast('Could not open Save to Files: ' + e.message, true)
+        return
+      }
+      if (!state.batch) return
+      markSaved('zip')
+      toast('✓ Saved ZIP: ' + info, 'ok')
+      return
+    }
+    download(blob, name)
     markSaved('zip')
-    toast('ZIP ready: ' + folder() + '.zip · ' + nFiles(list.length) + ' · ' + Q.fmtSize(blob.size) + '. Safari saves it to Files › Downloads.')
+    toast('ZIP downloaded: ' + info + '. Find it in Downloads.')
   })
   $('shareAll').addEventListener('click', async () => {
     const list = entries()
@@ -1236,7 +1251,8 @@ button, input, textarea { font-family: inherit; }
     if (!guess) for (const s of blind) tail.push({ w: s.id === want, t: (order.length ? '#?' : 'file') + nums(s) })
     for (const x of tail) x.w ? out.unshift(x.t) : out.push(x.t)
     if (!out.length) return ''
-    return 'Missing: ' + out.slice(0, 3).join(' · ') + (out.length > 3 ? ' · +' + (out.length - 3) + ' more' : '')
+    const done = ready().length
+    return (done ? '✓ ' + done + ' done · ' : '') + 'Still to scan: ' + out.slice(0, 3).join(' · ') + (out.length > 3 ? ' · +' + (out.length - 3) + ' more' : '')
   }
   function onScan(text) {
     if (state.seen.has(text)) {
