@@ -121,69 +121,114 @@ button, input, textarea { font-family: inherit; }
 .scanner .foot .chip { height: 24px; font-size: 11px; border-radius: 6px; }
 .scanner .msg { text-align: center; color: var(--text); font-size: 15px; min-height: 21px; margin-bottom: 12px; }
 .scanner .msg.err { color: #ff8a80 !important; }
+.cap { font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text2); margin-bottom: 2px; }
+.recv input[type=text] {
+  width: 100%; margin: 10px 0 8px; background: var(--card2); color: var(--text); border: 0; border-radius: 10px;
+  padding: 9px 12px; font-size: 16px; outline: none;
+}
+.recv input::placeholder { color: var(--text3); }
+.recv input:focus { box-shadow: 0 0 0 2px var(--blue); }
+.flist { margin: 12px -6px 0; }
+.frow { display: flex; align-items: center; gap: 12px; padding: 9px 6px; border-top: 0.5px solid var(--line); cursor: pointer; }
+.frow.ghost { cursor: default; opacity: 0.55; }
+.frow .st {
+  flex: none; min-width: 38px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--card2); color: var(--text2);
+  font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums;
+}
+.frow .st.ok { background: rgba(48, 209, 88, 0.22); color: var(--green); font-size: 14px; }
+.frow .st.bad { background: rgba(255, 69, 58, 0.2); color: var(--red); }
+.frow .nm { flex: 1; min-width: 0; }
+.frow .nm b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frow .nm span { font-size: 13px; color: var(--text2); }
+.frow .chev { color: var(--text3); font-size: 20px; }
+.btn.back { padding: 0 0 10px; font-size: 16px; }
+.scanner .sfile { text-align: center; color: var(--text2); font-size: 13px; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body class="recv">
 <div class="wrap">
   <header class="top">
-    <h1>Receive</h1>
+    <h1 id="title">Receive</h1>
     <span class="ver" id="ver"></span>
   </header>
   <section id="vEmpty" hidden>
     <div class="card">
-      <div class="h2">No file yet</div>
+      <div class="h2">No files yet</div>
       <ol class="howto">
-        <li>On the laptop, open QR File Drop and choose a file.</li>
+        <li>On the laptop, open QR File Drop and add one or more files.</li>
         <li>Scan code 1 with the Camera app and open the link.</li>
         <li>Tap Scan here and point at the other codes.</li>
       </ol>
       <button class="btn primary block" id="scanEmpty">Scan a code</button>
     </div>
-    <div id="others" hidden>
-      <div class="label">Not finished</div>
-      <div class="rows" id="otherList"></div>
-    </div>
   </section>
-  <section id="vFile" hidden>
+  <section id="vBatch" hidden>
     <div class="card">
-      <div class="h2" id="fName">Waiting for code 1</div>
-      <div class="muted small-t" id="fMeta"></div>
-      <div class="bar"><i id="bar"></i></div>
-      <div class="status" id="fStatus"></div>
-      <div style="height:12px"></div>
-      <div class="chips" id="chips"></div>
+      <div class="cap">Batch folder</div>
+      <div class="h2 mono" id="bName"></div>
+      <input type="text" id="bLabel" placeholder="Add a label (optional)" maxlength="40" spellcheck="false" autocomplete="off">
+      <div class="muted small-t" id="bMeta"></div>
+      <div class="flist" id="fList"></div>
     </div>
     <button class="btn primary block" id="scan">Scan</button>
-    <p class="note center" id="fNote"></p>
-    <div class="endlink"><button class="btn link danger" id="discard">Discard this file</button></div>
+    <div style="height:10px"></div>
+    <button class="btn block" id="finish">Finish batch</button>
+    <p class="note center" id="bNote"></p>
+    <div class="endlink"><button class="btn link danger" id="discard">Discard batch</button></div>
   </section>
-  <section id="vDone" hidden>
+  <section id="vFile" hidden>
+    <button class="btn link back" data-back>‹ Batch</button>
     <div class="card">
-      <div class="okline"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg><span id="okLine">Verified</span></div>
-      <div class="h2" id="dName"></div>
-      <div class="muted small-t" id="dMeta"></div>
+      <div class="okline" id="okLine" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>Verified · SHA-256 matches</div>
+      <div class="h2" id="fName"></div>
+      <div class="muted small-t" id="fMeta"></div>
+      <div id="fPending">
+        <div class="bar"><i id="bar"></i></div>
+        <div class="status" id="fStatus"></div>
+        <div style="height:12px"></div>
+        <div class="chips" id="chips"></div>
+      </div>
     </div>
-    <button class="btn primary block" id="download">Download</button>
+    <div id="fReady">
+      <div class="btns full">
+        <button class="btn primary" id="download">Download</button>
+        <button class="btn" id="copy">Copy text</button>
+      </div>
+      <div class="label">Preview</div>
+      <pre class="preview mono" id="preview"></pre>
+      <p class="note" id="pvNote"></p>
+      <div class="sha mono" id="dSha"></div>
+    </div>
+    <div class="endlink"><button class="btn link danger" id="remove">Remove from batch</button></div>
+  </section>
+  <section id="vFinish" hidden>
+    <button class="btn link back" data-back>‹ Batch</button>
+    <div class="card">
+      <div class="okline"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>Batch ready</div>
+      <div class="h2 mono" id="zName"></div>
+      <div class="muted small-t" id="zMeta"></div>
+    </div>
+    <button class="btn primary block" id="zip">Download as folder (ZIP)</button>
+    <p class="note center">In Files, tap the ZIP once to get the folder.</p>
     <div style="height:10px"></div>
     <div class="btns full">
-      <button class="btn" id="share">Save to Files…</button>
-      <button class="btn" id="copy">Copy text</button>
+      <button class="btn" id="shareAll">Save to Files…</button>
+      <button class="btn" id="copyName">Copy folder name</button>
     </div>
-    <div class="label">Preview</div>
-    <pre class="preview mono" id="preview"></pre>
-    <p class="note" id="pvNote"></p>
-    <div class="sha mono" id="dSha"></div>
-    <div class="endlink"><button class="btn link danger" id="done">Remove from this phone</button></div>
+    <div class="label">Files</div>
+    <div class="rows" id="zList"></div>
+    <div class="endlink"><button class="btn link danger" id="clear">Clear batch from this phone</button></div>
   </section>
 </div>
 <div class="scanner" id="scanner" hidden>
   <div class="view">
     <video id="video" playsinline muted autoplay></video>
     <div class="frame" id="frame"></div>
-    <div class="hud"><span class="counter" id="sCount"></span><button class="btn" id="close">Close</button></div>
+    <div class="hud"><span class="counter" id="sCount"></span><button class="btn" id="close">Done</button></div>
   </div>
   <div class="foot">
     <div class="msg" id="sMsg">Point at the codes on the laptop screen.</div>
+    <div class="sfile" id="sFile"></div>
     <div class="chips" id="sChips"></div>
   </div>
 </div>
@@ -191,7 +236,7 @@ button, input, textarea { font-family: inherit; }
 <script>
 (function (root) {
   'use strict'
-  const VERSION = '1.1.0'
+  const VERSION = '1.2.0'
   const MAGIC = 'QD1'
   const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
   const B32_INDEX = new Int16Array(128).fill(-1)
@@ -291,6 +336,8 @@ button, input, textarea { font-family: inherit; }
         throw new Error('Damaged code 1 (header fields)')
       }
       header.n = cleanName(header.n)
+      const q = header.q
+      if (!(Array.isArray(q) && q.length === 3 && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 1 && q[0] <= q[1] && /^[A-Z2-7]{1,8}$/.test(q[2]))) delete header.q
     }
     return { id, index, n, data, header }
   }
@@ -352,34 +399,25 @@ button, input, textarea { font-family: inherit; }
   const Q = window.QFD
   const $ = (id) => document.getElementById(id)
   const KEY = 'qfd.r.'
+  const BKEY = 'qfd.batch'
   const WEEK = 7 * 24 * 3600 * 1000
   const PREVIEW = 20000
-  const db = {
-    get(id) { try { return JSON.parse(localStorage.getItem(KEY + id)) } catch (e) { return null } },
-    put(s) {
-      s.t = Date.now()
-      try { localStorage.setItem(KEY + s.id, JSON.stringify(s)) } catch (e) { toast('Phone storage is full; progress is not saved.', true) }
+  const ls = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)) } catch (e) { return null } },
+    set(k, v) {
+      try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { toast('Phone storage is full; progress is not saved.', true) }
     },
-    del(id) { try { localStorage.removeItem(KEY + id) } catch (e) {} },
-    all() {
+    del(k) { try { localStorage.removeItem(k) } catch (e) {} },
+    keys() {
       const out = []
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i)
-          if (k && k.startsWith(KEY)) { const s = db.get(k.slice(KEY.length)); if (s) out.push(s) }
-        }
-      } catch (e) {}
-      return out.sort((a, b) => b.t - a.t)
-    },
-    cur(id) {
-      try {
-        if (id === undefined) return localStorage.getItem('qfd.cur')
-        if (id) localStorage.setItem('qfd.cur', id)
-        else localStorage.removeItem('qfd.cur')
-      } catch (e) {}
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(KEY)) out.push(k) } } catch (e) {}
+      return out
     }
   }
-  const state = { s: null, bytes: null, scanning: false, stream: null, seen: new Set(), mode: 0, lastMsg: 0 }
+  const state = {
+    batch: null, files: new Map(), bytes: new Map(), errs: new Map(), view: 'empty', open: null, focus: null,
+    scanning: false, stream: null, seen: new Set(), mode: 0, lastMsg: 0, busy: false
+  }
   $('ver').textContent = 'v' + Q.VERSION
   let toastT = 0
   function toast(msg, bad) {
@@ -390,48 +428,113 @@ button, input, textarea { font-family: inherit; }
     clearTimeout(toastT)
     toastT = setTimeout(() => { t.hidden = true }, bad ? 4500 : 2000)
   }
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text == null ? '' : text })
+  const pad = (n) => String(n).padStart(2, '0')
+  function stamp() {
+    const d = new Date()
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes())
+  }
+  const newBatch = (ids) => ({ name: stamp(), label: '', ids: ids || [], t: Date.now() })
+  function saveBatch() {
+    if (!state.batch) return
+    state.batch.t = Date.now()
+    ls.set(BKEY, state.batch)
+  }
+  function saveFile(s) {
+    s.t = Date.now()
+    ls.set(KEY + s.id, s)
+  }
   const count = (s) => Object.keys(s.parts).length
-  const complete = (s) => s && count(s) === s.n && !!s.header
-  function ingest(text, fromUrl) {
+  const complete = (s) => !!s && count(s) === s.n && !!s.header
+  const ids = () => (state.batch ? state.batch.ids : [])
+  const ready = () => ids().filter((id) => state.bytes.has(id))
+  function folder() {
+    const b = state.batch
+    const label = (b.label || '').trim().replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40)
+    return b.name + (label ? '_' + label : '')
+  }
+  function ingest(text) {
     let p
     try {
       p = Q.parseCode(text)
     } catch (e) {
       return { bad: e.message }
     }
-    const cur = state.s
-    if (!fromUrl && cur && cur.id !== p.id && !complete(cur) && count(cur) > 0) {
-      return { bad: 'That code is from a different file. Finish or discard this one first.' }
-    }
-    let s = cur && cur.id === p.id ? cur : db.get(p.id)
+    let s = state.files.get(p.id) || ls.get(KEY + p.id)
     if (!s) s = { id: p.id, n: p.n, header: null, parts: {} }
     if (s.n !== p.n) return { bad: 'Code numbering does not match this file (' + p.n + ' vs ' + s.n + ').' }
-    if (state.s !== s) {
-      state.s = s
-      state.bytes = null
-      db.cur(s.id)
+    if (!state.batch) state.batch = newBatch()
+    if (!state.batch.ids.includes(s.id)) state.batch.ids.push(s.id)
+    state.files.set(s.id, s)
+    state.focus = s.id
+    const newHeader = p.header && JSON.stringify(p.header) !== JSON.stringify(s.header)
+    if (newHeader) s.header = p.header
+    const dup = !!s.parts[p.index]
+    if (!dup) s.parts[p.index] = p.data
+    if (newHeader || !dup) saveFile(s)
+    saveBatch()
+    return dup ? { dup: p.index, id: s.id } : { added: p.index, id: s.id }
+  }
+  async function verify(id) {
+    if (state.bytes.has(id)) return true
+    const s = state.files.get(id)
+    if (!complete(s)) return false
+    try {
+      state.bytes.set(id, await Q.assemble(s.header, s.n, s.parts))
+      state.errs.delete(id)
+      return true
+    } catch (e) {
+      state.errs.set(id, e.message)
+      return false
     }
-    if (p.header && !s.header) s.header = p.header
-    if (s.parts[p.index]) return { dup: p.index }
-    s.parts[p.index] = p.data
-    db.put(s)
-    return { added: p.index }
   }
+  async function verifyAll() {
+    for (const id of ids()) await verify(id)
+  }
+  function expected() {
+    const groups = new Map()
+    for (const id of ids()) {
+      const h = state.files.get(id).header
+      if (!h || !h.q) continue
+      const g = groups.get(h.q[2]) || { K: 0, seen: new Set() }
+      g.K = Math.max(g.K, h.q[1])
+      g.seen.add(h.q[0])
+      groups.set(h.q[2], g)
+    }
+    const missing = []
+    for (const g of groups.values()) for (let k = 1; k <= g.K; k++) if (!g.seen.has(k)) missing.push({ k, K: g.K })
+    return { known: groups.size > 0, missing }
+  }
+  const allDone = () => ids().length > 0 && ids().every((id) => state.bytes.has(id)) && !expected().missing.length
+  function finalNames() {
+    const used = new Set()
+    const out = new Map()
+    for (const id of ready()) {
+      const n = state.files.get(id).header.n
+      const dot = n.lastIndexOf('.')
+      const base = dot > 0 ? n.slice(0, dot) : n
+      const ext = dot > 0 ? n.slice(dot) : ''
+      let name = n
+      for (let i = 2; used.has(name.toLowerCase()); i++) name = base + ' (' + i + ')' + ext
+      used.add(name.toLowerCase())
+      out.set(id, name)
+    }
+    return out
+  }
+  const safeType = (t) => (/html|xml|svg|javascript|ecmascript/i.test(t) ? 'text/plain' : t || 'text/plain')
+  const meta = (h) => Q.fmtSize(h.s) + ' · ' + h.t
   function setView(v) {
-    for (const id of ['vEmpty', 'vFile', 'vDone']) $(id).hidden = id !== v
+    state.view = v
+    for (const [id, name] of [['vEmpty', 'empty'], ['vBatch', 'batch'], ['vFile', 'file'], ['vFinish', 'finish']]) $(id).hidden = name !== v
+    $('title').textContent = v === 'finish' ? 'Finish' : 'Receive'
   }
-  function chips(el, s, flash) {
-    if (el.childElementCount !== s.n) {
-      el.textContent = ''
-      for (let i = 1; i <= s.n; i++) {
-        const c = document.createElement('div')
-        c.className = 'chip'
-        c.textContent = i
-        el.append(c)
-      }
+  function chips(box, s, flash) {
+    if (box.childElementCount !== s.n) {
+      box.textContent = ''
+      for (let i = 1; i <= s.n; i++) box.append(el('div', 'chip', i))
     }
     for (let i = 1; i <= s.n; i++) {
-      const c = el.children[i - 1]
+      const c = box.children[i - 1]
       c.classList.toggle('have', !!s.parts[i])
       if (flash === i) {
         c.classList.add('flash')
@@ -439,114 +542,206 @@ button, input, textarea { font-family: inherit; }
       }
     }
   }
-  function meta(h, n) {
-    return Q.fmtSize(h.s) + ' · ' + h.t + ' · ' + n + (n === 1 ? ' code' : ' codes')
+  function fileRow(id, names) {
+    const s = state.files.get(id)
+    const ok = state.bytes.has(id)
+    const err = state.errs.get(id)
+    const row = el('div', 'frow')
+    const st = el('span', 'st' + (ok ? ' ok' : err ? ' bad' : ''), ok ? '✓' : err ? '!' : Math.floor((100 * count(s)) / s.n) + '%')
+    const nm = el('div', 'nm')
+    const name = s.header ? (names && names.get(id)) || s.header.n : 'Waiting for code 1'
+    nm.append(el('b', '', name), el('span', '', ok ? meta(s.header) : err ? err : count(s) + ' of ' + s.n + ' codes'))
+    row.append(st, nm, el('span', 'chev', '›'))
+    row.addEventListener('click', () => openFile(id))
+    return row
   }
-  
   function render(flash) {
-    const s = state.s
-    if (!s) {
-      setView('vEmpty')
-      const others = db.all()
-      $('others').hidden = !others.length
-      const list = $('otherList')
-      list.textContent = ''
-      for (const o of others) {
-        const r = document.createElement('div')
-        r.className = 'row'
-        r.style.cursor = 'pointer'
-        const k = document.createElement('span')
-        k.className = 'k'
-        k.textContent = o.header ? o.header.n : 'Unnamed file (code 1 not scanned)'
-        const v = document.createElement('span')
-        v.className = 'v'
-        v.textContent = count(o) + ' of ' + o.n + '  ›'
-        r.append(k, v)
-        r.addEventListener('click', () => { state.s = o; db.cur(o.id); render(); if (complete(o)) finish() })
-        list.append(r)
-      }
+    if (!state.batch || !ids().length) {
+      setView('empty')
       return
     }
-    if (state.bytes) return
-    setView('vFile')
-    const have = count(s)
-    $('fName').textContent = s.header ? s.header.n : 'Waiting for code 1'
-    $('fMeta').textContent = s.header ? meta(s.header, s.n) : s.n + ' codes · scan code 1 for the name'
-    $('bar').style.width = (100 * have) / s.n + '%'
-    const miss = Q.missing(s.n, s.parts)
-    $('fStatus').textContent = have + ' of ' + s.n + ' received' + (miss.length && miss.length <= 12 ? ' · missing ' + Q.listNums(miss) : '')
-    $('fNote').textContent = have < s.n ? 'Press Play on the laptop, then hold the phone steady at the screen. Any order works.' : ''
-    chips($('chips'), s, flash)
-    $('sCount').textContent = have + ' / ' + s.n
-    chips($('sChips'), s, flash)
+    if (state.view === 'empty') state.view = 'batch'
+    if (state.view === 'file' && !state.files.has(state.open)) state.view = 'batch'
+    if (state.view === 'finish' && !ready().length) state.view = 'batch'
+    setView(state.view)
+    if (state.view === 'batch') renderBatch()
+    else if (state.view === 'file') renderFile(flash)
+    else renderFinish()
+    if (state.scanning) renderScanner(flash)
   }
-  function safeType(t) {
-    return /html|xml|svg|javascript|ecmascript/i.test(t) ? 'text/plain' : t || 'text/plain'
-  }
-  async function finish() {
-    const s = state.s
-    if (!complete(s)) return render()
-    let bytes
-    try {
-      bytes = await Q.assemble(s.header, s.n, s.parts)
-    } catch (e) {
-      setView('vFile')
-      $('fStatus').innerHTML = ''
-      $('fStatus').append(Object.assign(document.createElement('span'), { className: 'err', textContent: e.message }))
-      return
+  function renderBatch() {
+    const b = state.batch
+    $('bName').textContent = folder()
+    if (document.activeElement !== $('bLabel')) $('bLabel').value = b.label || ''
+    const r = ready()
+    const exp = expected()
+    const total = ids().length + exp.missing.length
+    const size = r.reduce((a, id) => a + state.files.get(id).header.s, 0)
+    $('bMeta').textContent = r.length + ' of ' + total + (total === 1 ? ' file' : ' files') + ' ready' + (r.length ? ' · ' + Q.fmtSize(size) : '')
+    const list = $('fList')
+    list.textContent = ''
+    const names = finalNames()
+    for (const id of ids()) list.append(fileRow(id, names))
+    for (const m of exp.missing) {
+      const row = el('div', 'frow ghost')
+      const nm = el('div', 'nm')
+      nm.append(el('b', '', 'File ' + m.k + ' of ' + m.K), el('span', '', 'not scanned yet'))
+      row.append(el('span', 'st', '–'), nm)
+      list.append(row)
     }
-    state.bytes = bytes
-    setView('vDone')
+    $('finish').disabled = !r.length
+    $('bNote').textContent = allDone() ? 'All files are in. Tap Finish batch.' : 'Press Play on the laptop, tap Scan and hold the phone at the screen. Any order works.'
+  }
+  function openFile(id) {
+    state.open = id
+    state.view = 'file'
+    render()
+    window.scrollTo(0, 0)
+  }
+  function renderFile(flash) {
+    const id = state.open
+    const s = state.files.get(id)
+    const ok = state.bytes.has(id)
     const h = s.header
-    $('okLine').textContent = 'Verified · SHA-256 matches'
-    $('dName').textContent = h.n
-    $('dMeta').textContent = meta(h, s.n)
+    $('okLine').hidden = !ok
+    $('fPending').hidden = ok
+    $('fReady').hidden = !ok
+    const final = ok ? finalNames().get(id) : null
+    $('fName').textContent = h ? h.n : 'Waiting for code 1'
+    $('fMeta').textContent = h ? meta(h) + ' · ' + s.n + (s.n === 1 ? ' code' : ' codes') + (final && final !== h.n ? ' · saved as ' + final : '') : s.n + ' codes · scan code 1 for the name'
+    if (!ok) {
+      const have = count(s)
+      $('bar').style.width = (100 * have) / s.n + '%'
+      const miss = Q.missing(s.n, s.parts)
+      const err = state.errs.get(id)
+      $('fStatus').textContent = err || have + ' of ' + s.n + ' received' + (miss.length && miss.length <= 12 ? ' · missing ' + Q.listNums(miss) : '')
+      $('fStatus').className = 'status' + (err ? ' err' : '')
+      chips($('chips'), s, flash)
+      return
+    }
+    const bytes = state.bytes.get(id)
     const text = new TextDecoder().decode(bytes.subarray(0, PREVIEW * 4))
     $('preview').textContent = text.length > PREVIEW ? text.slice(0, PREVIEW) : text
     $('pvNote').textContent = text.length > PREVIEW || bytes.length > PREVIEW * 4 ? 'Preview shows the first ' + PREVIEW.toLocaleString() + ' characters.' : ''
     $('dSha').textContent = 'SHA-256 ' + Q.hex(Q.b32dec(h.h)).slice(0, 64)
-    const file = new File([bytes], h.n, { type: safeType(h.t) })
-    $('share').hidden = !(navigator.canShare && navigator.canShare({ files: [file] }))
     $('copy').hidden = !(navigator.clipboard && navigator.clipboard.writeText)
   }
-  $('download').addEventListener('click', () => {
-    const h = state.s.header
-    const url = URL.createObjectURL(new Blob([state.bytes], { type: 'application/octet-stream' }))
+  function renderFinish() {
+    const r = ready()
+    const names = finalNames()
+    const size = r.reduce((a, id) => a + state.files.get(id).header.s, 0)
+    const left = ids().length - r.length + expected().missing.length
+    $('zName').textContent = folder()
+    $('zMeta').textContent = r.length + (r.length === 1 ? ' file · ' : ' files · ') + Q.fmtSize(size) + (left ? ' · ' + left + ' unfinished left out' : '')
+    const list = $('zList')
+    list.textContent = ''
+    for (const id of r) {
+      const row = el('div', 'row')
+      const orig = state.files.get(id).header.n
+      const nm = el('span', 'k', names.get(id))
+      row.append(nm, el('span', 'v', names.get(id) !== orig ? 'renamed' : Q.fmtSize(state.files.get(id).header.s)))
+      list.append(row)
+    }
+    $('shareAll').hidden = !(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.txt', { type: 'text/plain' })] }))
+    $('copyName').hidden = !(navigator.clipboard && navigator.clipboard.writeText)
+  }
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = h.n
+    a.download = name
     document.body.append(a)
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 60000)
-  })
-  $('share').addEventListener('click', async () => {
-    const h = state.s.header
+  }
+  function zip(dir, entries) {
+    const enc = new TextEncoder()
+    const d = new Date()
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)
+    const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()
+    const local = []
+    const central = []
+    let off = 0
+    for (const e of entries) {
+      const name = enc.encode(dir + '/' + e.name)
+      const crc = parseInt(Q.crc32(e.bytes), 16)
+      const h = new DataView(new ArrayBuffer(30))
+      const c = new DataView(new ArrayBuffer(46))
+      h.setUint32(0, 0x04034b50, true)
+      c.setUint32(0, 0x02014b50, true)
+      c.setUint16(4, 20, true)
+      for (const [v, o] of [[h, 4], [c, 6]]) {
+        v.setUint16(o, 20, true)
+        v.setUint16(o + 2, 0x0800, true)
+        v.setUint16(o + 6, time, true)
+        v.setUint16(o + 8, date, true)
+        v.setUint32(o + 10, crc, true)
+        v.setUint32(o + 14, e.bytes.length, true)
+        v.setUint32(o + 18, e.bytes.length, true)
+        v.setUint16(o + 22, name.length, true)
+      }
+      c.setUint32(42, off, true)
+      local.push(new Uint8Array(h.buffer), name, e.bytes)
+      central.push(new Uint8Array(c.buffer), name)
+      off += 30 + name.length + e.bytes.length
+    }
+    const end = new DataView(new ArrayBuffer(22))
+    end.setUint32(0, 0x06054b50, true)
+    end.setUint16(8, entries.length, true)
+    end.setUint16(10, entries.length, true)
+    end.setUint32(12, central.reduce((a, b) => a + b.length, 0), true)
+    end.setUint32(16, off, true)
+    return new Blob([...local, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' })
+  }
+  const entries = () => { const names = finalNames(); return ready().map((id) => ({ name: names.get(id), bytes: state.bytes.get(id), type: state.files.get(id).header.t })) }
+  $('zip').addEventListener('click', () => download(zip(folder(), entries()), folder() + '.zip'))
+  $('shareAll').addEventListener('click', async () => {
     try {
-      await navigator.share({ files: [new File([state.bytes], h.n, { type: safeType(h.t) })] })
+      await navigator.share({ files: entries().map((e) => new File([e.bytes], e.name, { type: safeType(e.type) })) })
     } catch (e) {
       if (e.name !== 'AbortError') toast('Share failed: ' + e.message, true)
     }
   })
-  $('copy').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(new TextDecoder().decode(state.bytes))
-      toast('Copied')
-    } catch (e) {
-      toast('Copy failed: ' + e.message, true)
-    }
+  $('copyName').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(folder()); toast('Folder name copied') } catch (e) { toast('Copy failed: ' + e.message, true) }
   })
-  function clearCurrent() {
-    if (state.s) db.del(state.s.id)
-    state.s = null
-    state.bytes = null
-    db.cur('')
+  $('download').addEventListener('click', () => download(new Blob([state.bytes.get(state.open)], { type: 'application/octet-stream' }), finalNames().get(state.open)))
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(new TextDecoder().decode(state.bytes.get(state.open))); toast('Copied') } catch (e) { toast('Copy failed: ' + e.message, true) }
+  })
+  $('bLabel').addEventListener('input', () => {
+    state.batch.label = $('bLabel').value
+    saveBatch()
+    $('bName').textContent = folder()
+  })
+  for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { state.view = 'batch'; render() })
+  $('finish').addEventListener('click', () => { state.view = 'finish'; render(); window.scrollTo(0, 0) })
+  $('remove').addEventListener('click', () => {
+    const id = state.open
+    const s = state.files.get(id)
+    if (!confirm('Remove ' + (s.header ? s.header.n : 'this file') + ' from the batch?')) return
+    state.batch.ids = state.batch.ids.filter((x) => x !== id)
+    state.files.delete(id)
+    state.bytes.delete(id)
+    state.errs.delete(id)
+    ls.del(KEY + id)
+    saveBatch()
+    state.view = 'batch'
+    render()
+  })
+  function clearBatch() {
+    for (const id of ids()) ls.del(KEY + id)
+    ls.del(BKEY)
+    state.batch = null
+    state.files.clear()
+    state.bytes.clear()
+    state.errs.clear()
+    state.view = 'empty'
     render()
   }
-  $('done').addEventListener('click', clearCurrent)
-  $('discard').addEventListener('click', () => {
-    if (confirm('Discard the codes received for this file?')) clearCurrent()
-  })
+  $('clear').addEventListener('click', () => { if (confirm('Clear this batch from the phone? Save it first.')) clearBatch() })
+  $('discard').addEventListener('click', () => { if (confirm('Discard this batch and all its codes?')) clearBatch() })
   let hitT = 0
   function feedback(cls, msg) {
     const f = $('frame')
@@ -558,27 +753,40 @@ button, input, textarea { font-family: inherit; }
     $('sMsg').className = 'msg' + (cls === 'bad' ? ' err' : '')
     state.lastMsg = Date.now()
   }
+  function renderScanner(flash) {
+    const exp = expected()
+    const s = state.files.get(state.focus)
+    if (exp.known || ids().length > 1) $('sCount').textContent = ready().length + ' / ' + (ids().length + exp.missing.length) + ' files'
+    else $('sCount').textContent = s ? count(s) + ' / ' + s.n : ''
+    $('sFile').textContent = s ? (s.header ? s.header.n : 'Waiting for code 1') + ' · ' + count(s) + ' of ' + s.n : ''
+    if (s) chips($('sChips'), s, flash)
+    else $('sChips').textContent = ''
+  }
   function onScan(text) {
     if (state.seen.has(text)) {
       state.lastMsg = Date.now()
       return
     }
-    const r = ingest(text, false)
+    const r = ingest(text)
     if (r.bad) {
       feedback('bad', r.bad)
       return
     }
     state.seen.add(text)
-    const s = state.s
+    const s = state.files.get(r.id)
+    const name = s.header ? s.header.n : 'file'
     const left = s.n - count(s)
-    if (r.dup) feedback('', 'Already have ' + r.dup + ' · ' + left + ' left')
-    else feedback('hit', 'Got ' + r.added + (left ? ' · ' + left + ' left' : ''))
+    if (r.dup) feedback('', 'Already have ' + name + ' ' + r.dup)
+    else feedback('hit', 'Got ' + name + ' ' + r.added + (left ? ' · ' + left + ' left' : ''))
     render(r.added)
-    if (complete(s)) {
-      closeScanner()
-      finish()
+    if (complete(s) && !state.bytes.has(s.id)) {
+      verify(s.id).then((ok) => {
+        feedback(ok ? 'hit' : 'bad', ok ? '✓ ' + s.header.n + ' verified' : state.errs.get(s.id))
+        render()
+        if (allDone()) setTimeout(() => { if (state.scanning && allDone()) { closeScanner(); toast('All files are in') } }, 700)
+      })
     } else if (!left && !s.header) {
-      feedback('', 'All data codes in. Scan code 1 too (it holds the name).')
+      feedback('', 'All data codes in. Scan code 1 of this file too (it holds the name).')
     }
   }
   const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'
@@ -631,9 +839,8 @@ button, input, textarea { font-family: inherit; }
       return
     }
     $('scanner').hidden = false
-    feedback('', state.s && count(state.s) ? 'Point at the codes on the laptop screen.' : 'Point at any code on the laptop screen.')
-    if (state.s) render()
-    else { $('sCount').textContent = ''; $('sChips').textContent = '' }
+    feedback('', ids().length ? 'Point at the codes on the laptop screen.' : 'Point at any code on the laptop screen.')
+    renderScanner()
     try {
       state.stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -666,41 +873,58 @@ button, input, textarea { font-family: inherit; }
     state.stream = null
     $('video').srcObject = null
     $('scanner').hidden = true
+    if (state.view !== 'finish') state.view = 'batch'
     render()
   }
   $('scan').addEventListener('click', openScanner)
   $('scanEmpty').addEventListener('click', openScanner)
   $('close').addEventListener('click', closeScanner)
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.scanning) closeScanner() })
-  function fromHash() {
+  async function fromHash() {
     const h = location.hash
-    if (!h || h.length < 6) return false
+    if (!h || h.length < 6) return
     let raw = h.slice(1)
     try { raw = decodeURIComponent(raw) } catch (e) {}
-    const r = ingest(raw, true)
     history.replaceState(null, '', location.pathname + location.search)
-    if (r.bad) toast(r.bad, true)
-    return true
+    const r = ingest(raw)
+    if (r.bad) return toast(r.bad, true)
+    state.view = 'batch'
+    await verify(r.id)
   }
-  function boot() {
-    for (const s of db.all()) if (Date.now() - s.t > WEEK) db.del(s.id)
-    if (!fromHash()) {
-      const id = db.cur()
-      if (id) state.s = db.get(id)
+  async function boot() {
+    for (const k of ls.keys()) { const s = ls.get(k); if (!s || Date.now() - s.t > WEEK) ls.del(k) }
+    let b = ls.get(BKEY)
+    if (!b) {
+      const old = ls.keys().map((k) => k.slice(KEY.length))
+      if (old.length) b = newBatch(old)
     }
+    ls.del('qfd.cur')
+    if (b) {
+      b.ids = b.ids.filter((id) => {
+        const s = ls.get(KEY + id)
+        if (s) state.files.set(id, s)
+        return !!s
+      })
+      state.batch = b.ids.length ? b : null
+      if (state.batch) saveBatch()
+      else ls.del(BKEY)
+    }
+    await fromHash()
+    await verifyAll()
     render()
-    if (complete(state.s)) finish()
   }
-  window.addEventListener('hashchange', () => {
-    if (fromHash()) {
-      state.bytes = null
-      render()
-      if (complete(state.s)) finish()
-    }
-  })
+  window.addEventListener('hashchange', () => { fromHash().then(render) })
   boot()
   loadReader().catch(() => {})
-  window.__qfdRecv = { ingest: (t) => { const r = ingest(t, false); render(r.added); if (complete(state.s)) finish(); return r }, state }
+  window.__qfdRecv = {
+    ingest: async (t) => {
+      const r = ingest(t)
+      if (r.id) await verify(r.id)
+      render(r.added)
+      return r
+    },
+    state
+  }
 })()
 </script>
 </body>
